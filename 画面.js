@@ -78,7 +78,7 @@ function cover() {
 }
 /** 送って、済んだら done(返事)。失敗したら、もう一度送るボタンを出す */
 async function act(action, data, done) {
-  cover(h("p", { class: "big" }, "送っています…"));
+  cover(h("p", { class: "big" }, "次の画面へ更新中…"));
   try {
     var r = await Net.send(action, data);
     cover();
