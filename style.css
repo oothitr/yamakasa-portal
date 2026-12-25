@@ -55,6 +55,9 @@ button, .field input, .field select, .field textarea { font: inherit; color: inh
 .card { min-height: 88px; padding: 14px 16px; }
 .card b { display: block; font-size: 1.25rem; }
 .card span { display: block; font-size: 1rem; font-weight: 400; color: var(--ink); }
+.notice { border-left-width: 10px; }
+.notice .when { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+.notice em { flex: none; font-style: normal; color: var(--aka); }
 .tag { display: inline-block; padding: 2px 12px; margin-top: 6px; border: 2px solid currentColor; border-radius: 8px; font-weight: 700; font-size: 1rem; }
 .card .tag { display: inline-block; font-weight: 700; }
 .card .tag.todo, .tag.todo { color: var(--aka); background: var(--aka-usui); }

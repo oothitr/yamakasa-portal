@@ -35,6 +35,10 @@ SCREENS.gmShop = function (p) {
       r.counts.map(function (c) { return h("tr", {}, h("th", {}, lineName(c)), h("td", {}, c.qty + "個"), h("td", {}, yen(c.sum))); }),
       h("tr", { class: "sum" }, h("th", {}, "合計"), h("td", {}, s.sum.orders + "人"), h("td", {}, yen(s.sum.total))),
       h("tr", {}, h("th", {}, "まだ入金がない分"), h("td", {}, s.sum.unpaid + "人"), h("td", {}, yen(s.sum.unpaidTotal))))) : h("p", {}, "まだ申し込みはありません。"),
+    r.canExport && r.orders.length > 0 && [
+      h("h2", {}, "注文状況集計表"), h("p", { class: "sub" }, "1人ずつの数・金額・入金の確認欄が入った表です。"),
+      h("div", { class: "pair" }, button("Excelで保存", function () { saveTable(s.id, "xlsx"); }), button("PDFで保存", function () { saveTable(s.id, "pdf"); })),
+    ],
     h("h2", {}, "申し込んだ人（押すと入金の印と変更）"),
     s.status !== "下書き" && s.status !== "中止" && button("＋ 代わりに申し込む", function () { go("gmBuyers", { id: s.id }); }, "", "LINEを使わない人・締め切りの後の分"),
     h("div", { class: "pair" }, Object.keys(GM_FILTERS).map(function (k) { return button(k, function () { go("gmShop", { id: s.id, filter: k }, true); }, k === f ? "on" : ""); })),
@@ -47,6 +51,14 @@ SCREENS.gmShop = function (p) {
   ];
 };
 function gmOrder(id) { return G.shop.orders.filter(function (o) { return o.id === id; })[0]; }
+/** 集計表を保存する。LINEの中では保存できないので、外のブラウザの保存ページを開く */
+function saveTable(id, ext) {
+  act("adminExport", { shopId: id }, function (r) {
+    if (window.PORTAL.demo) return cover(h("p", { class: "big" }, "お試し版では、ファイルは保存できません。本物の画面で保存できます。"), button("わかりました", function () { cover(); }, "main"));
+    if (liff.isInClient()) liff.openWindow({ url: new URL("save.html", location.href.split(/[?#]/)[0]).href + "#" + r.ticket, external: true });
+    else Out.save(r.table, ext);
+  });
+}
 /** 管理で変えた分を、自分の画面にも反映する */
 function gmSend(action, data, then) { act(action, Object.assign({ shopId: G.shop.shop.id }, data), function (r) { setGm(r); refreshMine(); then(); }); }
 SCREENS.gmOrder = function (p) {

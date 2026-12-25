@@ -48,12 +48,13 @@ function safeState(state) {
   var gone = S.data.registered ? /^join/.test(state.n) || (/^ad[A-Z]/.test(state.n) && !A.data) || (/^gm[A-Z]/.test(state.n) && !(state.n === "gmShops" || state.n === "gmForm" ? G.shops : G.shop)) : !/^join/.test(state.n);
   return gone ? { n: S.data.registered ? "home" : "join", p: {}, d: 0 } : state;
 }
-function draw(state) {
+function draw(state, stay) {
   state = safeState(state);
   var app = document.getElementById("app");
   var kids = SCREENS[state.n](state.p || {});
   if (state.d > 0) kids = kids.concat([button("もどる", function () { history.back(); }, "back")]);
   app.replaceChildren.apply(app, kids.flat(Infinity).filter(Boolean));
+  if (stay) return; // 見ている場所のまま(カレンダーの月を変えた時)
   window.scrollTo(0, 0);
   var head = app.querySelector("h1");
   if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
@@ -176,15 +177,33 @@ SCREENS.joinYes = function (p) {
 function unanswered(ev) {
   return ev.open ? S.data.people.filter(function (p) { return !ev.answers[p.id]; }) : [];
 }
+function daysLeft(d) {
+  var n = Math.round((Date.parse(d) - Date.parse(S.data.today)) / 864e5);
+  return n === 0 ? "今日" : n === 1 ? "明日" : "あと" + n + "日";
+}
+/** これからの行事。日にちの決まっていないものは後ろに出す */
+function comingEvents() { return S.data.events.filter(function (ev) { return !ev.date || ev.date >= S.data.today; }); }
+function noticeCard(ev) {
+  return h("button", { type: "button", class: "btn left card notice", onclick: function () { go("event", { id: ev.id }); } },
+    h("span", { class: "when" }, dateText(ev.date), ev.date && h("em", {}, daysLeft(ev.date))),
+    timeText(ev) && h("span", {}, timeText(ev)),
+    h("b", {}, ev.name), ev.place && h("span", {}, "場所： " + ev.place),
+    ev.open && ev.deadline && h("span", {}, "回答の締め切り： " + dateText(ev.deadline)), eventTag(ev));
+}
 SCREENS.home = function () {
+  var coming = comingEvents();
   var left = S.data.events.filter(function (ev) { return unanswered(ev).length; }).length;
   return [
     h("h1", {}, S.data.me.name + "さん"),
+    h("h2", {}, "お知らせ（近い行事）"),
+    coming.length ? coming.slice(0, 3).map(noticeCard) : h("p", {}, "今、決まっている行事はありません。"),
+    h("h2", {}, "メニュー"),
     h("button", { type: "button", class: "btn left card", onclick: function () { go("events"); } },
       h("b", {}, "行事・出欠"), left ? tag("未回答が" + left + "件", "todo") : tag("未回答はありません", "done")),
     shopHomeCards(),
     S.data.me.admin && h("button", { type: "button", class: "btn left card", onclick: function () { go("admin"); } },
       h("b", {}, "管理"), h("span", {}, S.data.shops ? "行事・物品・入金・名簿" : "行事・集計・名簿")),
+    h("h2", {}, "カレンダー"), calendar(),
   ];
 };
 
@@ -210,7 +229,7 @@ function calendar() {
     S.month = (next ? next.date : S.data.today).slice(0, 7);
   }
   var y = Number(S.month.slice(0, 4)), m = Number(S.month.slice(5));
-  function move(n) { S.month = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); redraw(); }
+  function move(n) { S.month = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); draw(history.state, true); }
   var cells = "日月火水木金土".split("").map(function (w) { return h("span", {}, w); });
   for (var i = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); i > 0; i--) cells.push(h("div"));
   var days = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -230,7 +249,7 @@ function calendar() {
   ];
 }
 SCREENS.events = function () {
-  var next = S.data.events.filter(function (ev) { return !ev.date || ev.date >= S.data.today; });
+  var next = comingEvents();
   return [
     h("h1", {}, "行事・出欠"), calendar(), h("h2", {}, "これからの行事"),
     next.length ? next.map(eventCard) : h("p", {}, "今、決まっている行事はありません。"),
