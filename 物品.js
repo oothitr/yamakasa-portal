@@ -48,22 +48,6 @@ SCREENS.goods = function () {
   var open = shops().filter(function (s) { return s.open; });
   return [h("h1", {}, "物品の購入"), open.length ? open.map(shopCard) : h("p", {}, "今、申し込める物品はありません。")];
 };
-function endedShops() { return shops().filter(function (s) { return s.status === "終了"; }).reverse(); }
-SCREENS.pastGoods = function () {
-  var list = endedShops();
-  return [h("h1", {}, "終了した物品の購入"), h("p", { class: "sub" }, "見るだけの画面です。変更はできません。"),
-    list.length ? list.map(function (s) {
-      return h("button", { type: "button", class: "btn left card", onclick: function () { go("shop", { id: s.id }); } },
-        h("b", {}, s.name), s.close && h("span", {}, "申し込みは " + dateText(s.close) + "まで"),
-        s.order ? [h("span", {}, "申し込み " + yen(s.order.total)), payTag(s.order)] : tag(s.skip ? "今回は購入しない" : "申し込んでいません", "off"));
-    }) : h("p", {}, "終了した物品の購入は、まだありません。")];
-};
-/** 終了した販売で売っていた物と値段 */
-function soldItems(s) {
-  return s.items.length > 0 && [h("h2", {}, "販売した物"), s.items.map(function (i) {
-    return h("div", { class: "voice" }, h("b", {}, i.name + "　" + yen(i.price)), i.kinds.join("、"), photoView(i.photo, i.name));
-  })];
-}
 SCREENS.orders = function () {
   var mine = shops().filter(function (s) { return s.order; });
   return [
@@ -147,7 +131,7 @@ SCREENS.shop = function (p) {
   var head = [
     said && h("div", { class: "ok", role: "status" }, h("strong", {}, said)), h("h1", {}, s.name),
     s.status === "中止" && h("div", { class: "ng stop" }, h("b", {}, "この販売は中止になりました。")),
-    s.status === "終了" && endedNote("販売"),
+    s.status === "終了" && h("div", { class: "ended" }, h("b", {}, "この販売は終了しました。")),
     s.limited && h("p", { class: "sub" }, "選ばれた人だけへのご案内です。"),
     photoView(s.photo, s.name),
   ];
@@ -162,8 +146,7 @@ SCREENS.shop = function (p) {
       s.skip === false && button("今回は購入しない", function () { sendSkip(s); }, "", "買わない人は、ここを押すだけです"),
       picker(s.items, bar.show), bar.el, !p.edit && shopVoices(s)];
   }
-  var over = s.status === "終了";
-  if (!s.order) return [head, h("p", {}, over ? (s.skip ? "「今回は購入しない」と答えています。" : "申し込んでいません。") : "申し込みの受付は終わりました。"), over && [shopInfo(s), soldItems(s)], shopVoices(s)];
+  if (!s.order) return [head, h("p", {}, "申し込みの受付は終わりました。"), shopVoices(s)];
   return [
     head, h("h2", {}, "申し込んだ物"), orderTable(s.order.items, s.order.total), s.status !== "中止" && payTag(s.order), shopInfo(s),
     s.open && !s.order.paid && [
@@ -172,8 +155,7 @@ SCREENS.shop = function (p) {
         confirmBox("「" + s.name + "」の申し込みを取り消しますか？", "取り消す", function () { sendOrder(s, [], 0, "取り消しました"); });
       }, "warn"),
     ],
-    over && soldItems(s),
-    s.status !== "中止" && !over && (s.order.paid || !s.open) && h("p", { class: "sub" }, "変更は管理の人へ連絡してください。"),
+    s.status !== "中止" && (s.order.paid || !s.open) && h("p", { class: "sub" }, "変更は管理の人へ連絡してください。"),
     s.open && button(s.myComment ? "コメントを直す" : "コメントを書く", function () { go("shopComment", { id: s.id }); }, "", "書かなくてもOKです"),
     shopVoices(s),
   ];
