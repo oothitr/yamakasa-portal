@@ -98,6 +98,17 @@ button.day.today { outline-color: #fff; outline-offset: -5px; }
 .field select:disabled { opacity: .45; }
 .field select { background: #fff linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 22px center / 12px 8px no-repeat; }
 .field textarea { min-height: 140px; }
+/* 案内する人: 役職を開いて1人ずつチェック */
+[hidden] { display: none !important; }
+.btn.fold { position: relative; padding-right: 48px; }
+.btn.fold::after { content: "▼"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: .8rem; }
+.btn.fold[aria-expanded="true"]::after { content: "▲"; }
+.btn.fold.some { background: var(--ai-usui); }
+.checks { margin: 0 0 20px; padding: 0 0 4px 12px; border-left: 4px solid var(--ai); }
+.check { display: flex; margin: 0 0 10px; align-items: center; gap: 10px; min-height: 60px; padding: 8px 10px; background: #fff; border: 2px solid var(--line); border-radius: 10px; cursor: pointer; line-height: 1.3; }
+.check.on { background: var(--ai-usui); border-color: var(--ai); font-weight: 700; }
+.check input { flex: none; width: 30px; height: 30px; margin: 0; accent-color: var(--ai); }
+.check small { display: block; font-weight: 400; color: var(--sub); font-size: .85rem; }
 /* 写真: 押すと大きく出る */
 .photo { display: block; width: 100%; min-height: 64px; margin: 10px 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--sub); overflow: hidden; cursor: pointer; }
 .photo img { display: block; width: 100%; max-height: 320px; object-fit: contain; }

@@ -159,43 +159,72 @@ function choice(label, options, value, onchange) {
 function targetHits(members, target) {
   return members.filter(function (m) { return m.active && m.kubun !== "保護者" && (target.indexOf(m.id) >= 0 || target.indexOf(m.group) >= 0); });
 }
+/** 役職ごとに、案内の対象になれる人をまとめる。[役職の言い方, 人たち] */
+function targetGroups(members) {
+  var all = members.filter(function (m) { return m.active && m.kubun !== "保護者"; });
+  return AD_GROUPS.map(function (g) { return g[1]; }).concat(AD_NO_GROUP).map(function (label, i) {
+    return [label, all.filter(function (m) { return groupNo(m) === i; })];
+  }).filter(function (g) { return g[1].length; });
+}
+/** 役職の全員なら役職の名前だけ、6人以上なら人数、少なければ1人ずつの名前 */
 function targetLine(target, members) {
   if (!target || !target.length) return null;
-  var names = target.map(function (x) {
-    var g = AD_GROUPS.filter(function (y) { return y[0] === x; })[0], m = members.filter(function (y) { return y.id === x; })[0];
-    return g ? g[1] : m ? m.name + "さん" : "（名簿に無い人）";
+  var hits = targetHits(members, target), names = [];
+  targetGroups(members).forEach(function (g) {
+    var on = g[1].filter(function (m) { return hits.indexOf(m) >= 0; });
+    if (!on.length) return;
+    if (on.length === g[1].length) names.push(g[0]);
+    else if (on.length > 5) names.push(g[0] + "の" + g[1].length + "人のうち" + on.length + "人");
+    else on.forEach(function (m) { names.push(m.name + "さん"); });
   });
-  return h("p", {}, h("b", {}, "案内する人： "), names.join("、") + "（" + targetHits(members, target).length + "人）");
+  return h("p", {}, h("b", {}, "案内する人： "), names.join("、") + "（" + hits.length + "人）");
 }
-/** 全員か、役職と名前で選んだ人か。値は read() で、全員なら null */
+/**
+ * 全員か、チェックを付けた人だけか。役職を開くと1人ずつのチェックが出る。
+ * 値は read() で、全員なら null。役職をまるごと選んでも会員IDで返す(後から名簿に入れた人へ、知らないうちに届かないように)
+ */
 function targetBox(target, members) {
-  var picked = (target || []).slice(), more = h("div"), sum = h("p", { "aria-live": "polite" }), names = h("div");
-  var mode = choice("案内する人", ["全員", "選んだ人だけ"], picked.length ? "選んだ人だけ" : "全員", show);
+  var picked = {}, marks = [], more = h("div"), sum = h("p", { "aria-live": "polite" }), found = h("div");
+  targetHits(members, target || []).forEach(function (m) { picked[m.id] = true; });
+  var mode = choice("案内する人", ["全員", "選んだ人だけ"], target && target.length ? "選んだ人だけ" : "全員", show);
   var find = h("input", { id: "t-find", type: "search", placeholder: "名前かよみの一部" });
-  function toggle(x) { return function () { var i = picked.indexOf(x); if (i < 0) picked.push(x); else picked.splice(i, 1); fill(); }; }
-  function pick(x, label, sub) {
-    var on = picked.indexOf(x) >= 0, b = button((on ? "✓ " : "") + label, toggle(x), on ? "on" : "", sub);
-    b.setAttribute("aria-pressed", on);
-    return b;
+  function person(m, sub) {
+    var box = h("input", { type: "checkbox" });
+    box.addEventListener("change", function () { picked[m.id] = box.checked; mark(); });
+    var boss = m.boss && members.filter(function (x) { return x.id === m.boss; })[0];
+    var el = h("label", { class: "check" }, box, h("span", {}, m.name, sub && h("small", {}, sub), boss && h("small", {}, boss.name + "さんに届きます")));
+    marks.push(function () { box.checked = !!picked[m.id]; el.classList.toggle("on", box.checked); });
+    return el;
   }
-  var groups = h("div", { class: "pair" });
-  function fill() {
-    var w = find.value.normalize("NFKC").replace(/\s/g, "");
-    groups.replaceChildren.apply(groups, AD_GROUPS.map(function (g) {
-      return pick(g[0], g[1], members.filter(function (m) { return m.active && m.group === g[0]; }).length + "人");
-    }));
-    var list = members.filter(function (m) {
-      return picked.indexOf(m.id) >= 0 || (w && m.active && m.kubun !== "保護者" && (m.name + m.yomi).normalize("NFKC").replace(/\s/g, "").indexOf(w) >= 0);
+  var groups = targetGroups(members).map(function (g) {
+    var count = h("small"), list = h("div", { class: "checks", hidden: true });
+    function full() { return g[1].every(function (m) { return picked[m.id]; }); }
+    var head = button(g[0], function () { list.hidden = !list.hidden; mark(); }, "left fold"); head.append(count);
+    var all = button("", function () { var on = !full(); g[1].forEach(function (m) { picked[m.id] = on; }); mark(); });
+    list.append.apply(list, [all].concat(g[1].map(function (m) { return person(m); })));
+    marks.push(function () {
+      var n = g[1].filter(function (m) { return picked[m.id]; }).length;
+      count.textContent = g[1].length + "人のうち " + n + "人にチェック"; head.classList.toggle("some", n > 0);
+      head.setAttribute("aria-expanded", !list.hidden); all.textContent = full() ? "全員のチェックを外す" : g[0] + "の全員にチェック";
     });
-    names.replaceChildren.apply(names, list.map(function (m) { return pick(m.id, m.name, groupLabel(m)); }));
-    sum.textContent = "案内する人は、合わせて" + targetHits(members, picked).length + "人です。";
+    return [head, list];
+  });
+  var fixed = marks.length;
+  function ids() { return members.filter(function (m) { return picked[m.id]; }).map(function (m) { return m.id; }); }
+  function mark() { marks.forEach(function (f) { f(); }); sum.textContent = "チェックした人は、合わせて" + ids().length + "人です。"; }
+  function search() {
+    var w = plain(find.value); marks.length = fixed;
+    found.replaceChildren.apply(found, w ? targetHits(members, members.map(function (m) { return m.id; })).filter(function (m) { return plain(m.name + m.yomi).indexOf(w) >= 0; }).map(function (m) { return person(m, groupLabel(m)); }) : []);
+    mark();
   }
+  function plain(x) { return x.normalize("NFKC").replace(/\s/g, ""); }
   function show() { more.hidden = mode.value === "全員"; }
-  find.addEventListener("input", fill); fill(); show();
-  more.append(h("p", { class: "sub" }, "選んだ人だけに見えて、選んだ人だけにLINEが届きます。子どもを選ぶと、まとめて答える人に届きます。"),
-    h("p", {}, h("b", {}, "役職で選ぶ")), groups, field("名前で選ぶ（入れると下に出ます）", find), names, sum);
+  find.addEventListener("input", search); mark(); show();
+  more.append.apply(more, [h("p", { class: "sub" }, "チェックした人だけに見えて、チェックした人だけにLINEが届きます。子どもの分は、まとめて答える人に届きます。"),
+    h("p", {}, h("b", {}, "役職を押すと、名前が出ます"))].concat(groups.reduce(function (a, g) { return a.concat(g); }, []),
+    field("名前で探す（入れると下に出ます）", find), found, sum, h("p", { class: "sub" }, "後から名簿に入れた人は、ここでチェックを付けてください。")));
   var el = h("div", {}, mode, more);
-  el.read = function () { return mode.value === "全員" ? null : picked; };
+  el.read = function () { return mode.value === "全員" ? null : ids(); };
   return el;
 }
 
