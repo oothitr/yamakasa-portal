@@ -137,6 +137,21 @@ var AD_MEMBER_FILTERS = {
   "友だちでない": function (m) { return m.active && m.linked && m.friend !== "○"; },
   "確認が要る": function (m) { return !!m.note; },
 };
+/** 役職の並び順。[シートの「グループ」, 画面の言い方] */
+var AD_GROUPS = [["役手拭", "役手拭"], ["役手経験者", "役手拭経験者"], ["功労者", "功労者"], ["一般・若手", "一般若手"], ["若手（学生）", "学生"], ["子供", "子ども"]];
+var AD_NO_GROUP = "役職の分け方がまだの人";
+function groupNo(m) {
+  var i = AD_GROUPS.map(function (g) { return g[0]; }).indexOf(m.group);
+  return i < 0 ? AD_GROUPS.length : i;
+}
+function groupLabel(m) { return (AD_GROUPS[groupNo(m)] || [])[1] || AD_NO_GROUP; }
+/** [値, 表示] の一覧から選ぶ欄 */
+function selectBox(id, options, value, onchange) {
+  var el = h("select", { id: id }, options.map(function (o) { return h("option", { value: o[0] }, o[1]); }));
+  el.value = value;
+  if (onchange) el.addEventListener("change", onchange);
+  return el;
+}
 function lineState(m) {
   if (!m.active) return "休み";
   if (m.boss) return "まとめて答える人： " + memberName(m.boss);
@@ -145,24 +160,43 @@ function lineState(m) {
 }
 function memberName(id) { return (A.data.members.filter(function (m) { return m.id === id; })[0] || {}).name || "（不明）"; }
 SCREENS.adMembers = function (p) {
-  var f = p.filter || "全員", list = A.data.members.filter(AD_MEMBER_FILTERS[f]);
+  var f = p.filter || "全員", all = A.data.members, list = all.filter(AD_MEMBER_FILTERS[f]);
   var box = h("div"), find = h("input", { id: "find", type: "search", value: p.word || "" });
+  var labels = AD_GROUPS.map(function (g) { return g[1]; }).concat(all.some(function (m) { return groupNo(m) === AD_GROUPS.length; }) ? AD_NO_GROUP : []);
+  var group = selectBox("group", [["", "すべて"]].concat(labels.map(function (g) {
+    return [g, g + "（" + all.filter(function (m) { return groupLabel(m) === g; }).length + "人）"];
+  })), p.group || "", fill);
+  var order = selectBox("order", [["", "役職の順"], ["yomi", "あいうえお順"]], p.order || "", fill);
+  function state(filter) { return { filter: filter, word: find.value, group: group.value, order: order.value }; }
   function fill() {
     var w = find.value.normalize("NFKC").replace(/\s/g, "");
-    var hit = list.filter(function (m) { return (m.name + m.yomi).replace(/\s/g, "").indexOf(w) >= 0; });
-    box.replaceChildren.apply(box, [h("p", {}, f + "： " + hit.length + "人")].concat(hit.map(function (m) {
-      return h("button", { type: "button", class: "btn left", onclick: function () { go("adMember", { id: m.id }); } },
-        m.name + "（" + m.kubun + "）" + (m.admin ? "・管理" : ""), h("small", {}, lineState(m)));
-    })));
+    var hit = list.filter(function (m) {
+      return (!group.value || groupLabel(m) === group.value) && (m.name + m.yomi).replace(/\s/g, "").indexOf(w) >= 0;
+    });
+    // 役職の中は名簿(シート)の並びのまま
+    if (order.value) hit.sort(function (a, b) { return a.yomi < b.yomi ? -1 : a.yomi > b.yomi ? 1 : 0; });
+    else hit.sort(function (a, b) { return groupNo(a) - groupNo(b); });
+    var out = [h("p", {}, f + "： " + hit.length + "人")], last = "";
+    hit.forEach(function (m) {
+      var g = groupLabel(m);
+      if (!order.value && g !== last) out.push(h("h2", {}, g));
+      last = g;
+      out.push(h("button", { type: "button", class: "btn left", onclick: function () { go("adMember", { id: m.id }); } },
+        m.name + "（" + m.kubun + "）" + (m.admin ? "・管理" : ""), order.value && h("small", {}, g), h("small", {}, lineState(m))));
+    });
+    box.replaceChildren.apply(box, out);
+    // 1人を開いて戻ったときに、同じ絞り込みで出す
+    if (history.state && history.state.n === "adMembers") history.replaceState({ n: "adMembers", p: state(f), d: history.state.d }, "");
   }
-  find.addEventListener("input", function () { history.replaceState({ n: "adMembers", p: { filter: f, word: find.value }, d: history.state.d }, ""); fill(); });
+  find.addEventListener("input", fill);
   fill();
   return [
     h("h1", {}, "名簿"), button("＋ 人を足す", function () { go("adMember", {}); }, "main"),
+    field("役職で絞る", group), field("並び順", order), field("名前で探す", find),
     h("div", { class: "pair" }, Object.keys(AD_MEMBER_FILTERS).map(function (k) {
-      return button(k, function () { go("adMembers", { filter: k, word: find.value }, true); }, k === f ? "on" : "");
+      return button(k, function () { go("adMembers", state(k), true); }, k === f ? "on" : "");
     })),
-    field("名前で探す", find), box,
+    box,
   ];
 };
 SCREENS.adMember = function (p) {
@@ -170,6 +204,8 @@ SCREENS.adMember = function (p) {
     { name: "", yomi: "", kubun: "大人", boss: "", admin: false, active: true, linked: false };
   var name = h("input", { id: "m-name", value: m.name, maxlength: 40 }), yomi = h("input", { id: "m-yomi", value: m.yomi, maxlength: 60 });
   var kubun = choice("区分", ["大人", "学生", "子ども", "保護者"], m.kubun);
+  // 役職の分け方を保存できるサーバーのときだけ出す
+  var group = A.data.groups && selectBox("m-group", [["", "まだ決めない"]].concat(AD_GROUPS), m.group || "");
   var boss = h("select", { id: "m-boss" }, h("option", { value: "" }, "なし（自分のLINEで答える）"),
     A.data.members.filter(function (x) { return (x.active && !x.boss && x.id !== m.id && x.kubun !== "子ども") || (m.boss && x.id === m.boss); })
       .map(function (x) { return h("option", { value: x.id }, x.name); }));
@@ -180,11 +216,11 @@ SCREENS.adMember = function (p) {
   return [
     h("h1", {}, p.id ? m.name : "人を足す"), p.id && h("p", {}, lineState(m)),
     m.note && h("div", { class: "ng" }, "確認すること： " + m.note),
-    field("名前", name), field("よみ（名前を選ぶ画面の並びに使います）", yomi), kubun, field("まとめて答える人（子どもの分を答える親など）", boss),
+    field("名前", name), field("よみ（名前を選ぶ画面の並びに使います）", yomi), kubun, group && field("役職の分け方（名簿の並びに使います）", group), field("まとめて答える人（子どもの分を答える親など）", boss),
     h("p", { class: "sub" }, "「保護者」は、名簿に載っていない親が子どもの分を答えるときに使います。人数には数えません。"),
     admin, active,
     button("保存する", function () {
-      act("adminSaveMember", { member: { id: p.id || "", name: name.value, yomi: yomi.value, kubun: kubun.value, boss: boss.value, admin: admin.value === "使える", active: active.value === "有効" } }, done);
+      act("adminSaveMember", { member: { id: p.id || "", name: name.value, yomi: yomi.value, kubun: kubun.value, group: group ? group.value : undefined, boss: boss.value, admin: admin.value === "使える", active: active.value === "有効" } }, done);
     }, "main"),
     m.linked && button("LINEの登録を解除する", function () {
       confirmBox(m.name + "さんのLINEの登録を解除しますか？ 本人は、もう一度名前を選び直せます。", "解除する", function () { act("adminUnlink", { memberId: m.id }, done); });
