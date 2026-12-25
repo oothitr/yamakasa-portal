@@ -115,6 +115,8 @@ button.day.today { outline-color: #fff; outline-offset: -5px; }
 .photo { display: block; width: 100%; min-height: 64px; margin: 10px 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--sub); overflow: hidden; cursor: pointer; }
 .photo img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
 .photo-big { display: block; width: 100%; max-height: 78vh; object-fit: contain; margin-bottom: 16px; }
+a.btn { text-decoration: none; text-align: center; }
+.thumb { display: block; max-width: 100%; max-height: 220px; margin: 6px 0; border-radius: 8px; }
 /* 物品: 数は大きな − ＋、合計はいつも画面の下 */
 .item { margin: 0 0 20px; padding: 14px; background: var(--paper); border: 2px solid var(--line); border-radius: 12px; }
 .item h2 { margin-top: 0; }

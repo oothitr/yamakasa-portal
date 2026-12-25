@@ -45,6 +45,7 @@ function timeText(ev) {
 
 /** 開き直した後の「戻る」で、もう中身の無い画面(登録・管理)に来たらトップを出す */
 function safeState(state) {
+  if (/^(library|libGroup|adLib)/.test(state.n)) return S.data.registered && LIB.items ? state : { n: S.data.registered ? "home" : "join", p: {}, d: 0 };
   var gone = S.data.registered ? /^join/.test(state.n) || (/^ad[A-Z]/.test(state.n) && !(state.n === "adSends" ? A.sends : A.data)) || (/^gm[A-Z]/.test(state.n) && !(state.n === "gmShops" || state.n === "gmForm" ? G.shops : G.shop)) : !/^join/.test(state.n);
   return gone ? { n: S.data.registered ? "home" : "join", p: {}, d: 0 } : state;
 }
@@ -212,6 +213,7 @@ SCREENS.home = function () {
       h("b", {}, "行事・出欠"), left ? tag("未回答が" + left + "件", "todo") : tag("未回答はありません", "done")),
     endedCard("終了した行事", "pastEvents", endedEvents().length),
     S.data.shops && endedCard("終了した物品の購入", "pastGoods", endedShops().length),
+    libraryCard(),
     h("h2", {}, "カレンダー"), calendar(),
     S.data.me.admin && [h("h2", {}, "管理"), h("button", { type: "button", class: "btn left card", onclick: function () { go("admin"); } },
       h("b", {}, "管理者はこちら"), h("span", {}, S.data.shops ? "行事・物品・入金・名簿" : "行事・集計・名簿"))],

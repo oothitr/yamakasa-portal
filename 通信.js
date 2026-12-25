@@ -2,6 +2,7 @@
 var Net = (function () {
   "use strict";
   var WAITS = [1000, 2000, 4000]; // 送り直すまでの時間(3回まで)
+  var BIG = { adminLibAdd: true, libFile: true }; // 大きなファイルのやり取りは長く待つ
   var key = "";
 
   function keep(name, value) {
@@ -43,9 +44,9 @@ var Net = (function () {
     return new Promise(function () {}); // 画面が開き直るのを待つ
   }
 
-  async function post(body) {
+  async function post(body, wait) {
     if (window.PORTAL.demo) return window.PORTAL.demo(body);
-    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 40000);
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, wait);
     try {
       var res = await fetch(window.PORTAL.api, { method: "POST", body: body, signal: stop.signal });
       return await res.text();
@@ -58,7 +59,7 @@ var Net = (function () {
       var r = null;
       try {
         var token = window.PORTAL.demo ? "demo" : liff.getIDToken();
-        r = JSON.parse(await post(JSON.stringify(Object.assign({ action: action, idToken: token, key: key }, data))));
+        r = JSON.parse(await post(JSON.stringify(Object.assign({ action: action, idToken: token, key: key }, data)), BIG[action] ? 240000 : 40000));
       } catch (e) { r = null; }
       if (r && r.ok) return r;
       if (r && r.code === "token") return relogin();

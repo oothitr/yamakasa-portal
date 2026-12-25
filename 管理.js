@@ -12,6 +12,7 @@ SCREENS.admin = function () {
     h("h1", {}, "管理"),
     button("行事と集計", function () { adminLoad(function () { go("adEvents"); }); }, "left card", "行事を足す・修正する、出欠の人数を見る"),
     S.data.shops && button("物品と入金", openGoods, "left card", "販売を足す・修正する、申し込みと入金を見る"),
+    S.data.canLibrary && button("配布資料（書庫）", function () { openLibrary("adLib"); }, "left card", "過去の書類・写真を入れる、直す"),
     button("名簿", function () { adminLoad(function () { go("adMembers"); }); }, "left card", "家族・LINEの登録・管理の人"),
     S.data.sends && button("LINEのお知らせ", function () { act("adminSends", {}, function (r) { A.sends = r; go("adSends"); }); }, "left card", "催促の予定、今月の残り、届かなかった人"),
   ];

@@ -38,20 +38,21 @@ function photoView(id, name) {
 }
 
 /** スマホの写真は大きいので、送る前に小さなJPEGにする */
-function shrinkPhoto(blob) {
+function shrinkPhoto(blob, sizes, limit) {
   return new Promise(function (ok, ng) {
     var img = new Image(), url = URL.createObjectURL(blob);
     img.onerror = function () { URL.revokeObjectURL(url); ng(new Error("読めない写真")); };
     img.onload = function () {
       URL.revokeObjectURL(url);
-      var sizes = [1000, 800, 600, 400], marks = [0.82, 0.68, 0.5];
+      sizes = sizes || [1000, 800, 600, 400];
+      var marks = [0.82, 0.68, 0.5];
       for (var i = 0; i < sizes.length; i++) for (var j = 0; j < marks.length; j++) {
         var rate = Math.min(1, sizes[i] / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas"), g = c.getContext("2d");
         c.width = Math.max(1, Math.round(img.naturalWidth * rate)); c.height = Math.max(1, Math.round(img.naturalHeight * rate));
         g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); // 透明な所は白に
         g.drawImage(img, 0, 0, c.width, c.height);
         var data = c.toDataURL("image/jpeg", marks[j]);
-        if (data.length <= 175000) return ok(data);
+        if (data.length <= (limit || 175000)) return ok(data);
       }
       ng(new Error("小さくできない写真"));
     };
