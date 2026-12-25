@@ -14,6 +14,6 @@
     b.addEventListener("click", function () { Out.save(r.table, ext); });
     return b;
   }
-  app.replaceChildren(el("h1", r.table.name), el("p", "注文状況集計表を保存します。"), button("Excelで保存", "xlsx"), button("PDFで保存", "pdf"),
+  app.replaceChildren(el("h1", r.table.name), el("p", "集計表を保存します。"), button("Excelで保存", "xlsx"), button("PDFで保存", "pdf"),
     el("p", "保存した後は、この画面を閉じてLINEに戻ってください。", "sub"));
 })();

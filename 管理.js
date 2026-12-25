@@ -90,6 +90,10 @@ SCREENS.adEvent = function (p) {
         ev.naorai && line("直会の人数", c.naorai, true),
         ANSWERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).concat("未回答").map(function (a) { return line(a, c[a]); }))),
       ev.naorai && h("p", { class: "sub" }, "直会の人数は、「参加する」と「直会だけ」を足した数です。"),
+      A.event.canExport && [
+        h("h2", {}, "出欠集計表"), h("p", { class: "sub" }, "全員の答えとコメントが入った表です。"),
+        h("div", { class: "pair" }, button("Excelで保存", function () { saveTable({ eventId: ev.id }, "xlsx"); }), button("PDFで保存", function () { saveTable({ eventId: ev.id }, "pdf"); })),
+      ],
       h("h2", {}, "名前（押すと代わりに入力できます）"),
       h("div", { class: "pair three" }, AD_FILTERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).concat(helpFilters()).map(function (a) {
         return button(HELP_LABELS[a] || a, function () { go("adEvent", { id: ev.id, filter: a }, true); }, a === f ? "on" : "");
