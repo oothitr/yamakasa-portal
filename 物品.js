@@ -24,6 +24,21 @@ function shopHomeCards() {
   ];
 }
 
+/** トップのお知らせ。申し込める販売と、支払いの残っている申し込みを、締め切りの近い順に3件まで */
+function shopNotices() {
+  function until(s) { return (s.order && !s.order.paid ? s.pay : s.close) || "9999"; }
+  var list = shops().filter(function (s) { return s.open || (s.order && !s.order.paid && s.status !== "中止"); })
+    .sort(function (a, b) { return until(a) < until(b) ? -1 : until(a) > until(b) ? 1 : 0; }).slice(0, 3);
+  return list.length > 0 && [h("h2", {}, "お知らせ（物品の購入）"), list.map(function (s) {
+    var debt = s.order && !s.order.paid, d = debt ? s.pay : s.close, late = d && d < S.data.today;
+    return h("button", { type: "button", class: "btn left card notice goods", onclick: function () { go("shop", { id: s.id }); } },
+      h("b", {}, s.name),
+      d && h("span", {}, debt ? "支払いの締め切り" : "申し込みの締め切り"),
+      d && h("span", { class: "when" }, dateText(d), h("em", {}, late ? "過ぎています" : daysLeft(d))),
+      debt ? tag("支払いがまだ " + yen(s.order.total), "todo") : s.order ? tag("支払い済み", "done") : tag("受付中", "done"));
+  })];
+}
+
 function shopCard(s) {
   var mark = s.order ? tag("申し込み済み " + yen(s.order.total), "done") : tag("まだ申し込んでいません", "off");
   return h("button", { type: "button", class: "btn left card", onclick: function () { go("shop", { id: s.id }); } },

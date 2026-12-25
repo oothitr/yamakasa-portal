@@ -190,15 +190,16 @@ function noticeCard(ev) {
     h("span", { class: "when" }, dateText(ev.date), ev.date && h("em", {}, daysLeft(ev.date))),
     timeText(ev) && h("span", {}, timeText(ev)),
     h("b", {}, ev.name), ev.place && h("span", {}, "場所： " + ev.place),
-    ev.open && ev.deadline && h("span", {}, "回答の締め切り： " + dateText(ev.deadline)), eventTag(ev));
+    ev.open && ev.deadline && h("span", {}, "回答は " + dateText(ev.deadline) + "まで"), eventTag(ev));
 }
 SCREENS.home = function () {
   var coming = comingEvents();
   var left = S.data.events.filter(function (ev) { return unanswered(ev).length; }).length;
   return [
     h("h1", {}, S.data.me.name + "さん"),
-    h("h2", {}, "お知らせ（近い行事）"),
+    h("h2", {}, "お知らせ（行事）"),
     coming.length ? coming.slice(0, 3).map(noticeCard) : h("p", {}, "今、決まっている行事はありません。"),
+    shopNotices(),
     h("h2", {}, "メニュー"),
     h("button", { type: "button", class: "btn left card", onclick: function () { go("events"); } },
       h("b", {}, "行事・出欠"), left ? tag("未回答が" + left + "件", "todo") : tag("未回答はありません", "done")),
