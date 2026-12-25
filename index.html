@@ -4,20 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>上東町 山笠ポータル</title>
+<title>博多祇園山笠 東流 上東町ポータル</title>
 <meta name="theme-color" content="#04101f">
-<!-- 上の帯の筆字(Yuji Syuku を CSS で太くしている)。使う10文字だけ読む。読めない時は明朝で出る -->
+<!-- 上の帯の筆字(Yuji Syuku を CSS で太くしている)。使う14文字だけ読む。読めない時は明朝で出る -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&amp;display=swap&amp;text=%E4%B8%8A%E6%9D%B1%E7%94%BA%E5%B1%B1%E7%AC%A0%E3%83%9D%E3%83%BC%E3%82%BF%E3%83%AB">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&amp;display=swap&amp;text=%E5%8D%9A%E5%A4%9A%E7%A5%87%E5%9C%92%E5%B1%B1%E7%AC%A0%E6%9D%B1%E6%B5%81%E4%B8%8A%E7%94%BA%E3%83%9D%E3%83%BC%E3%82%BF%E3%83%AB">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header id="banner"><div>
-<svg viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="#b3201a" stroke-linecap="round">
-<path d="M150 34A84 84 0 1 0 184 106" stroke-width="15"/><path d="M158 42A80 80 0 1 0 178 122" stroke-width="7" opacity=".75"/>
-<path d="M134 22A88 88 0 0 0 16 84" stroke-width="6" opacity=".8"/><path d="M30 156A90 90 0 0 0 128 186" stroke-width="5" stroke-dasharray="46 5 22 7" opacity=".7"/>
-</g></svg>
-<p><small>上東町</small> <span>山笠ポータル</span></p></div></header>
+<img class="mon" src="mon.png" width="320" height="230" alt=""><p><small>博多祇園山笠　東流</small><span>上東町ポータル</span></p><img class="usagi" src="usagi.png" width="200" height="225" alt="">
+</div></header>
 <main id="app" aria-live="polite"><p class="wait">開いています…</p></main>
 <div id="cover" hidden></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -25,6 +22,8 @@
 <script src="通信.js"></script>
 <script src="画面.js"></script>
 <script src="管理.js"></script>
+<script src="物品.js"></script>
+<script src="物品管理.js"></script>
 <script>startPortal();</script>
 </body>
 </html>

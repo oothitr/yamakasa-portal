@@ -17,15 +17,16 @@ h1::after { content: ""; display: block; width: 64px; height: 5px; margin-top: 8
 h1:focus { outline: none; }
 h2 { font-size: 1.2rem; margin: 32px 0 12px; padding-left: 12px; border-left: 6px solid var(--aka); }
 p { margin: 0 0 12px; }
-/* 上の帯: 濃紺に朱の円。ポータル名だけ筆字(本文は読みやすい字のまま) */
-#banner { background: var(--yoru); border-bottom: 5px solid var(--aka); overflow: hidden; }
-#banner > div { position: relative; max-width: 640px; margin: 0 auto; padding: 14px 16px 16px; }
-#banner svg { position: absolute; left: -14px; top: 50%; width: 148px; height: 148px; transform: translateY(-50%); opacity: .88; }
-#banner p { position: relative; margin: 0; padding-left: 26px; color: var(--kin); font-family: "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", serif; line-height: 1.15;
-  -webkit-text-stroke: .075em currentColor; paint-order: stroke fill;
-  text-shadow: 0 0 3px var(--yoru), 0 0 3px var(--yoru), 0 0 5px var(--yoru), 0 0 8px var(--yoru); }
-#banner small { display: block; font-size: 1.3rem; letter-spacing: .12em; }
-#banner span { font-size: clamp(2rem, 11.5vw, 2.9rem); white-space: nowrap; }
+/* 上の帯: 濃紺に、紋・ポータル名(筆字)・うさぎ。本文は読みやすい字のまま */
+#banner { background: var(--yoru); border-bottom: 5px solid var(--aka); overflow: hidden; container-type: inline-size; }
+#banner > div { display: flex; align-items: center; justify-content: center; gap: clamp(6px, 2cqw, 16px); max-width: 640px; margin: 0 auto; padding: 12px 8px; }
+#banner img { flex: none; height: auto; }
+#banner .mon { width: clamp(68px, 21cqw, 128px); }
+#banner .usagi { width: clamp(46px, 14cqw, 84px); }
+#banner p { margin: 0; color: var(--kin); font-family: "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", serif; line-height: 1.2; text-align: center; white-space: nowrap;
+  -webkit-text-stroke: .06em currentColor; paint-order: stroke fill; }
+#banner small { display: block; font-size: clamp(16px, 5.2cqw, 28px); }
+#banner span { font-size: clamp(24px, 7.8cqw, 46px); }
 .sub { color: var(--sub); }
 .wait { text-align: center; padding: 64px 0; }
 
@@ -87,6 +88,16 @@ button.day.today { outline-color: #fff; outline-offset: -5px; }
 .field input, .field select, .field textarea { width: 100%; min-height: 64px; padding: 12px; border: 2px solid var(--line); border-radius: 10px; background: #fff; appearance: none; -webkit-appearance: none; }
 .field select { background: #fff linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 22px center / 12px 8px no-repeat; }
 .field textarea { min-height: 140px; }
+/* 物品: 数は大きな − ＋、合計はいつも画面の下 */
+.item { margin: 0 0 20px; padding: 14px; background: var(--paper); border: 2px solid var(--line); border-radius: 12px; }
+.item h2 { margin-top: 0; }
+.qty { display: grid; grid-template-columns: 1fr 64px 48px 64px; gap: 6px; align-items: center; padding: 6px; border-top: 1px solid #cfcfcf; font-weight: 700; }
+.qty.has { background: var(--ai-usui); }
+.qty .btn { margin: 0; padding: 0; font-size: 1.7rem; }
+.qty output { text-align: center; font-size: 1.5rem; }
+.total { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px 12px; padding: 10px 16px; background: var(--paper); border-top: 3px solid var(--ai); }
+.total b { display: block; text-align: right; font-size: 1.4rem; margin-bottom: 6px; }
+.total .btn { margin: 0; }
 .count { text-align: right; color: var(--sub); }
 
 table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }

@@ -45,7 +45,7 @@ function timeText(ev) {
 
 /** 開き直した後の「戻る」で、もう中身の無い画面(登録・管理)に来たらトップを出す */
 function safeState(state) {
-  var gone = S.data.registered ? /^join/.test(state.n) || (/^ad[A-Z]/.test(state.n) && !A.data) : !/^join/.test(state.n);
+  var gone = S.data.registered ? /^join/.test(state.n) || (/^ad[A-Z]/.test(state.n) && !A.data) || (/^gm[A-Z]/.test(state.n) && !(state.n === "gmShops" || state.n === "gmForm" ? G.shops : G.shop)) : !/^join/.test(state.n);
   return gone ? { n: S.data.registered ? "home" : "join", p: {}, d: 0 } : state;
 }
 function draw(state) {
@@ -122,7 +122,7 @@ async function refreshIfOld() {
   if (document.hidden || !S.data || !S.data.registered || Date.now() - S.at < 600000) return;
   try {
     setBoot(await Net.send("boot"));
-    if (["home", "events", "day"].indexOf(history.state.n) >= 0) redraw();
+    if (["home", "events", "day", "goods", "orders"].indexOf(history.state.n) >= 0) redraw();
   } catch (e) { /* 次に押した時に分かる */ }
 }
 
@@ -182,8 +182,9 @@ SCREENS.home = function () {
     h("h1", {}, S.data.me.name + "さん"),
     h("button", { type: "button", class: "btn left card", onclick: function () { go("events"); } },
       h("b", {}, "行事・出欠"), left ? tag("未回答が" + left + "件", "todo") : tag("未回答はありません", "done")),
+    shopHomeCards(),
     S.data.me.admin && h("button", { type: "button", class: "btn left card", onclick: function () { go("admin"); } },
-      h("b", {}, "管理"), h("span", {}, "行事・集計・名簿")),
+      h("b", {}, "管理"), h("span", {}, S.data.shops ? "行事・物品・入金・名簿" : "行事・集計・名簿")),
   ];
 };
 
@@ -290,17 +291,20 @@ function sendAnswer(ev, who, answer) {
 }
 SCREENS.comment = function (p) {
   var ev = eventById(p.id);
-  var box = h("textarea", { id: "comment", rows: 4, maxlength: 100, value: ev.myComment, placeholder: "例：19時ごろ着きます" });
+  return commentForm(ev.name, ev.myComment, "例：19時ごろ着きます", function (text) {
+    act("comment", { eventId: ev.id, text: text }, function (r) { setEvent(r.event); history.back(); });
+  });
+};
+/** コメントを書く欄。save(文) で送る。空の文は「消す」 */
+function commentForm(title, now, example, save) {
+  var box = h("textarea", { id: "comment", rows: 4, maxlength: 100, value: now, placeholder: example });
   var left = h("p", { class: "count" });
   function count() { left.textContent = "あと" + (100 - Array.from(box.value).length) + "文字"; }
   box.addEventListener("input", count); count();
-  function save(text) {
-    act("comment", { eventId: ev.id, text: text }, function (r) { setEvent(r.event); history.back(); });
-  }
   return [
-    h("h1", {}, ev.name), h("p", {}, h("b", {}, "みんなに見えます。"), "書かなくてもかまいません。"),
+    h("h1", {}, title), h("p", {}, h("b", {}, "みんなに見えます。"), "書かなくてもかまいません。"),
     h("label", { class: "field" }, h("span", {}, "コメント"), box), left,
     button("送る", function () { if (box.value.trim()) save(box.value); else box.focus(); }, "main"),
-    ev.myComment && button("コメントを消す", function () { save(""); }, "warn"),
+    now && button("コメントを消す", function () { save(""); }, "warn"),
   ];
-};
+}

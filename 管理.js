@@ -11,6 +11,7 @@ SCREENS.admin = function () {
   return [
     h("h1", {}, "管理"),
     button("行事と集計", function () { adminLoad(function () { go("adEvents"); }); }, "left card", "行事を足す・直す、出欠の人数を見る"),
+    S.data.shops && button("物品と入金", openGoods, "left card", "販売を足す・直す、申し込みと入金を見る"),
     button("名簿", function () { adminLoad(function () { go("adMembers"); }); }, "left card", "家族・LINEの登録・管理の人"),
   ];
 };
