@@ -21,7 +21,8 @@ p { margin: 0 0 12px; }
 #banner { background: var(--yoru); border-bottom: 5px solid var(--aka); overflow: hidden; }
 #banner > div { position: relative; max-width: 640px; margin: 0 auto; padding: 14px 16px 16px; }
 #banner svg { position: absolute; left: -14px; top: 50%; width: 148px; height: 148px; transform: translateY(-50%); opacity: .88; }
-#banner p { position: relative; margin: 0; padding-left: 26px; color: var(--kin); font-family: "Yuji Boku", "Hiragino Mincho ProN", "Yu Mincho", serif; line-height: 1.15;
+#banner p { position: relative; margin: 0; padding-left: 26px; color: var(--kin); font-family: "Yuji Syuku", "Hiragino Mincho ProN", "Yu Mincho", serif; line-height: 1.15;
+  -webkit-text-stroke: .075em currentColor; paint-order: stroke fill;
   text-shadow: 0 0 3px var(--yoru), 0 0 3px var(--yoru), 0 0 5px var(--yoru), 0 0 8px var(--yoru); }
 #banner small { display: block; font-size: 1.3rem; letter-spacing: .12em; }
 #banner span { font-size: clamp(2rem, 11.5vw, 2.9rem); white-space: nowrap; }
