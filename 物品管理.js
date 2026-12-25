@@ -30,6 +30,7 @@ SCREENS.gmShop = function (p) {
   return [
     h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), shopInfo(s),
     button("販売を直す", function () { go("gmForm", { id: s.id }); }),
+    (s.status === "受付中" || s.status === "終了") && button("この販売を中止にする", function () { stopShop(s); }, "warn"),
     h("h2", {}, "品物ごとの数"),
     r.counts.length ? h("table", {}, h("tbody", {},
       r.counts.map(function (c) { return h("tr", {}, h("th", {}, lineName(c)), h("td", {}, c.qty + "個"), h("td", {}, yen(c.sum))); }),
@@ -50,6 +51,15 @@ SCREENS.gmShop = function (p) {
     }),
   ];
 };
+function stopShop(s) {
+  confirmBox("「" + s.name + "」を中止にしますか？ 申し込んだ人の画面に「中止」と出ます。", "中止にする", function () {
+    var items = s.items.map(function (i) { return { id: i.id, name: i.name, price: i.price, kinds: i.kinds.join("、"), max: i.max || "" }; });
+    act("adminSaveShop", { shop: { id: s.id, name: s.name, close: s.close, pay: s.pay, how: s.how, status: "中止", items: items } }, function (r) {
+      G.shops = r.shops; refreshMine();
+      act("adminShop", { shopId: s.id }, function (x) { setGm(x); redraw(); });
+    });
+  });
+}
 function gmOrder(id) { return G.shop.orders.filter(function (o) { return o.id === id; })[0]; }
 /** 集計表を保存する。LINEの中では保存できないので、外のブラウザの保存ページを開く */
 function saveTable(id, ext) {

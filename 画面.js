@@ -45,7 +45,7 @@ function timeText(ev) {
 
 /** 開き直した後の「戻る」で、もう中身の無い画面(登録・管理)に来たらトップを出す */
 function safeState(state) {
-  var gone = S.data.registered ? /^join/.test(state.n) || (/^ad[A-Z]/.test(state.n) && !A.data) || (/^gm[A-Z]/.test(state.n) && !(state.n === "gmShops" || state.n === "gmForm" ? G.shops : G.shop)) : !/^join/.test(state.n);
+  var gone = S.data.registered ? /^join/.test(state.n) || (/^ad[A-Z]/.test(state.n) && !(state.n === "adSends" ? A.sends : A.data)) || (/^gm[A-Z]/.test(state.n) && !(state.n === "gmShops" || state.n === "gmForm" ? G.shops : G.shop)) : !/^join/.test(state.n);
   return gone ? { n: S.data.registered ? "home" : "join", p: {}, d: 0 } : state;
 }
 function draw(state, stay) {

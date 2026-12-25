@@ -13,6 +13,19 @@ SCREENS.admin = function () {
     button("行事と集計", function () { adminLoad(function () { go("adEvents"); }); }, "left card", "行事を足す・直す、出欠の人数を見る"),
     S.data.shops && button("物品と入金", openGoods, "left card", "販売を足す・直す、申し込みと入金を見る"),
     button("名簿", function () { adminLoad(function () { go("adMembers"); }); }, "left card", "家族・LINEの登録・管理の人"),
+    S.data.sends && button("LINEのお知らせ", function () { act("adminSends", {}, function (r) { A.sends = r; go("adSends"); }); }, "left card", "催促の予定、今月の残り、届かなかった人"),
+  ];
+};
+SCREENS.adSends = function () {
+  var r = A.sends;
+  return [
+    h("h1", {}, "LINEのお知らせ"),
+    h("p", { class: "big" }, "今月の残り： " + r.left), h("p", { class: "sub" }, "今月送った分（控えと催促）： " + r.sent + "通"),
+    h("h2", {}, "自動の催促"),
+    h("p", {}, "締め切りの1週間前と、3日前から当日まで毎日、夕方6時台に送ります。出欠を答えていない人と、支払いがまだの人だけに、本人のLINEへ届きます。"),
+    h("p", {}, "今日これから送る人： " + (r.today.length ? r.today.length + "人（" + r.today.join("、") + "）" : "いません")),
+    h("h2", {}, "今月、届かなかったお知らせ"),
+    r.missed.length ? r.missed.map(function (x) { return h("p", {}, x.at + "　" + x.name + "さん　" + x.kind + "： " + x.result); }) : h("p", {}, "ありません。"),
   ];
 };
 
@@ -52,6 +65,7 @@ SCREENS.adEvent = function (p) {
   return [
     h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev),
     button("行事を直す", function () { go("adEventForm", { id: ev.id }); }),
+    (ev.status === "受付中" || ev.status === "終了") && button("この行事を中止にする", function () { stopEvent(ev); }, "warn"),
     ev.attend && [
       h("h2", {}, "人数"),
       h("table", {}, h("tbody", {},
@@ -104,6 +118,16 @@ function choice(label, options, value) {
   return wrap;
 }
 
+function stopEvent(ev) {
+  confirmBox("「" + ev.name + "」を中止にしますか？ みんなの画面に「中止」と出ます。", "中止にする", function () {
+    var v = { status: "中止" };
+    ["id", "name", "date", "start", "end", "place", "note", "attend", "naorai", "deadline"].forEach(function (k) { v[k] = ev[k]; });
+    act("adminSaveEvent", { event: v }, function (r) {
+      A.data = r; refreshMine();
+      act("adminEvent", { eventId: ev.id }, function (x) { setAdEvent(x); redraw(); });
+    });
+  });
+}
 SCREENS.adEventForm = function (p) {
   var ev = A.data.events.filter(function (e) { return e.id === p.id; })[0] ||
     { name: "", date: "", start: "", end: "", place: "", note: "", attend: true, naorai: false, deadline: "", status: "下書き" };
