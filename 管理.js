@@ -267,7 +267,7 @@ function selectBox(id, options, value, onchange) {
   return el;
 }
 function lineState(m) {
-  if (!m.active) return "休み";
+  if (!m.active) return "休止中";
   if (m.boss) return "まとめて答える人： " + memberName(m.boss);
   if (!m.linked && (m.kubun === "子ども" || m.help === "代わりに入力")) return "管理の人が代わりに入力";
   return (m.help === "手助け" ? "手助けする人・" : "") + (m.linked ? "LINE登録済み" + (m.friend === "○" ? "" : "・友だち追加がまだ") : "LINE未登録");
@@ -326,7 +326,7 @@ SCREENS.adMember = function (p) {
       .map(function (x) { return h("option", { value: x.id }, x.name); }));
   boss.value = m.boss;
   var admin = choice("管理の画面を使えますか？", ["使えない", "使える"], m.admin ? "使える" : "使えない");
-  var active = choice("状態", ["有効", "休み"], m.active ? "有効" : "休み");
+  var active = choice("状態", ["有効", "休止中"], m.active ? "有効" : "休止中");
   function done(r) { A.data = r; refreshMine(); history.back(); }
   return [
     h("h1", {}, p.id ? m.name : "人を足す"), p.id && h("p", {}, lineState(m)),
