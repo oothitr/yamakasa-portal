@@ -79,7 +79,7 @@ SCREENS.adEvent = function (p) {
   var rows = A.event.rows.filter(pass);
   return [
     h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev), targetLine(ev.target, A.data.members),
-    eventStatusBox(ev),
+    statusBox(ev.status, EVENT_STATUS_ASK, EVENT_STATUS_HELP, function (a) { setEventStatus(ev, a); }),
     ev.status === "受付中" && noticeButton("event", ev.id, ev.target),
     button("行事を修正する", function () { go("adEventForm", { id: ev.id }); }),
     (ev.status === "受付中" || ev.status === "終了") && button("この行事を中止にする", function () { setEventStatus(ev, "中止"); }, "warn"),
@@ -223,12 +223,13 @@ function setEventStatus(ev, status) {
     });
   });
 }
-function eventStatusBox(ev) {
+/** 開いた画面の「状態」。今の状態を濃く出し、別の物を押したら onpick へ渡す(行事と販売で使う) */
+function statusBox(now, asks, help, onpick) {
   return [h("h2", {}, "状態"),
-    h("div", { class: "pair three" }, Object.keys(EVENT_STATUS_ASK).map(function (a) {
-      var b = button(a, function () { if (a !== ev.status) setEventStatus(ev, a); }, a === ev.status ? "on" : "");
-      b.setAttribute("aria-pressed", a === ev.status); return b;
-    })), h("p", { class: "sub" }, EVENT_STATUS_HELP)];
+    h("div", { class: "pair three" }, Object.keys(asks).map(function (a) {
+      var b = button(a, function () { if (a !== now) onpick(a); }, a === now ? "on" : "");
+      b.setAttribute("aria-pressed", a === now); return b;
+    })), h("p", { class: "sub" }, help)];
 }
 SCREENS.adEventForm = function (p) {
   var ev = A.data.events.filter(function (e) { return e.id === p.id; })[0] ||

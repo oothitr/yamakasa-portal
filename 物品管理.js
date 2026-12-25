@@ -35,9 +35,10 @@ SCREENS.gmShop = function (p) {
   var tabs = Object.keys(GM_FILTERS).concat(waiting.some(function (b) { return b.skip !== undefined; }) || rest ? Object.keys(GM_REST) : []);
   return [
     h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), photoView(s.photo, s.name), shopInfo(s), targetLine(s.target, G.members),
+    statusBox(s.status, SHOP_STATUS_ASK, SHOP_STATUS_HELP, function (a) { setShopStatus(s, a); }),
     s.open && noticeButton("shop", s.id, s.target),
     button("販売を修正する", function () { go("gmForm", { id: s.id }); }),
-    (s.status === "受付中" || s.status === "終了") && button("この販売を中止にする", function () { stopShop(s); }, "warn"),
+    (s.status === "受付中" || s.status === "終了") && button("この販売を中止にする", function () { setShopStatus(s, "中止"); }, "warn"),
     S.data.canDelete && button("この販売を削除する", function () { deleteShop(s, r.orders); }, "warn"),
     h("h2", {}, "品物ごとの数"),
     r.counts.length ? h("table", {}, h("tbody", {},
@@ -65,10 +66,19 @@ function deleteShop(s, orders) {
     act("adminDeleteShop", { shopId: s.id }, function (r) { G.shops = r.shops; refreshMine(); history.back(); });
   });
 }
-function stopShop(s) {
-  confirmBox("「" + s.name + "」を中止にしますか？ 申し込んだ人の画面に「中止」と出ます。", "中止にする", function () {
+/** 販売を開いた画面の「状態」。押すと確かめてから変える */
+var SHOP_STATUS_ASK = {
+  "下書き": ["を下書きに戻しますか？ みんなの画面から消えます。", "下書きに戻す"],
+  "受付中": ["を受付中にしますか？ 案内する人の画面に出ます。LINEのお知らせは送りません。", "受付中にする"],
+  "終了": ["を終了にしますか？ みんなは申し込みも変更もできなくなります。", "終了にする"],
+  "中止": ["を中止にしますか？ 申し込んだ人の画面に「中止」と出ます。", "中止にする"],
+};
+var SHOP_STATUS_HELP = "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。「終了」にすると、みんなは申し込みも変更もできなくなります。";
+function setShopStatus(s, status) {
+  var n = status === "下書き" ? s.sum.orders : 0;
+  confirmBox("「" + s.name + "」" + SHOP_STATUS_ASK[status][0] + (n ? "もう" + n + "人が申し込んでいます。その人の画面からも消え、支払いの催促も止まります。" : ""), SHOP_STATUS_ASK[status][1], function () {
     var items = s.items.map(function (i) { return { id: i.id, name: i.name, price: i.price, kinds: i.kinds.join("、"), max: i.max || "" }; });
-    act("adminSaveShop", { shop: { id: s.id, name: s.name, close: s.close, pay: s.pay, how: s.how, status: "中止", items: items } }, function (r) {
+    act("adminSaveShop", { shop: { id: s.id, name: s.name, close: s.close, pay: s.pay, how: s.how, status: status, items: items } }, function (r) {
       G.shops = r.shops; refreshMine();
       act("adminShop", { shopId: s.id }, function (x) { setGm(x); redraw(); });
     });
@@ -163,7 +173,7 @@ SCREENS.gmForm = function (p) {
     h("h1", {}, p.id ? "販売を修正する" : "販売を足す"), field("販売の名前", name), field("申し込みの締め切り（この日の終わりまで）", close),
     field("支払いの締め切り", pay), field("支払い方法", how), photo,
     h("h2", {}, "品物"), h("p", { class: "sub" }, "サイズで値段が違うときは、別の品物に分けてください。"), box, button("＋ 品物を足す", function () { add({}); }),
-    target, status, h("p", { class: "sub" }, "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。値段を変えても、もう申し込んだ人の金額は変わりません。"),
+    target, status, h("p", { class: "sub" }, SHOP_STATUS_HELP + "値段を変えても、もう申し込んだ人の金額は変わりません。"),
     button("保存する", function () {
       if (status.value === "中止" && s.status !== "中止") confirmBox("「" + s.name + "」を中止にしますか？ 申し込んだ人の画面に「中止」と出ます。", "中止にする", save); else save();
     }, "main"),
