@@ -29,7 +29,7 @@ SCREENS.gmShop = function (p) {
   var r = G.shop, s = r.shop, f = p.filter || "全員", list = r.orders.filter(GM_FILTERS[f]);
   return [
     h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), shopInfo(s),
-    button("販売を直す", function () { go("gmForm", { id: s.id }); }),
+    button("販売を修正する", function () { go("gmForm", { id: s.id }); }),
     (s.status === "受付中" || s.status === "終了") && button("この販売を中止にする", function () { stopShop(s); }, "warn"),
     h("h2", {}, "品物ごとの数"),
     r.counts.length ? h("table", {}, h("tbody", {},
@@ -141,7 +141,7 @@ SCREENS.gmForm = function (p) {
     });
   }
   return [
-    h("h1", {}, p.id ? "販売を直す" : "販売を足す"), field("販売の名前", name), field("申し込みの締め切り（この日の終わりまで）", close),
+    h("h1", {}, p.id ? "販売を修正する" : "販売を足す"), field("販売の名前", name), field("申し込みの締め切り（この日の終わりまで）", close),
     field("支払いの締め切り", pay), field("支払い方法", how),
     h("h2", {}, "品物"), h("p", { class: "sub" }, "サイズで値段が違うときは、別の品物に分けてください。"), box, button("＋ 品物を足す", function () { add({}); }),
     status, h("p", { class: "sub" }, "「受付中」にするとみんなに見えます。「下書き」は管理の人だけに見えます。値段を変えても、もう申し込んだ人の金額は変わりません。"),

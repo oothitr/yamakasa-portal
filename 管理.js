@@ -10,8 +10,8 @@ function refreshMine() { Net.send("boot").then(setBoot, function () {}); }
 SCREENS.admin = function () {
   return [
     h("h1", {}, "管理"),
-    button("行事と集計", function () { adminLoad(function () { go("adEvents"); }); }, "left card", "行事を足す・直す、出欠の人数を見る"),
-    S.data.shops && button("物品と入金", openGoods, "left card", "販売を足す・直す、申し込みと入金を見る"),
+    button("行事と集計", function () { adminLoad(function () { go("adEvents"); }); }, "left card", "行事を足す・修正する、出欠の人数を見る"),
+    S.data.shops && button("物品と入金", openGoods, "left card", "販売を足す・修正する、申し込みと入金を見る"),
     button("名簿", function () { adminLoad(function () { go("adMembers"); }); }, "left card", "家族・LINEの登録・管理の人"),
     S.data.sends && button("LINEのお知らせ", function () { act("adminSends", {}, function (r) { A.sends = r; go("adSends"); }); }, "left card", "催促の予定、今月の残り、届かなかった人"),
   ];
@@ -64,7 +64,7 @@ SCREENS.adEvent = function (p) {
   var rows = A.event.rows.filter(pass);
   return [
     h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev),
-    button("行事を直す", function () { go("adEventForm", { id: ev.id }); }),
+    button("行事を修正する", function () { go("adEventForm", { id: ev.id }); }),
     (ev.status === "受付中" || ev.status === "終了") && button("この行事を中止にする", function () { stopEvent(ev); }, "warn"),
     ev.attend && [
       h("h2", {}, "人数"),
@@ -148,7 +148,7 @@ SCREENS.adEventForm = function (p) {
     });
   }
   return [
-    h("h1", {}, p.id ? "行事を直す" : "行事を足す"),
+    h("h1", {}, p.id ? "行事を修正する" : "行事を足す"),
     field("行事の名前", name), field("日にち", date), h("div", { class: "pair" }, field("始まり", start), field("終わり", end)),
     field("場所", place), field("持ち物などの説明", note), attend, naorai, field("回答の締め切り（この日の終わりまで）", deadline), status,
     h("p", { class: "sub" }, "「受付中」にするとみんなに見えます。「下書き」は管理の人だけに見えます。"),
