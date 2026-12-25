@@ -197,9 +197,9 @@ SCREENS.home = function () {
   var left = S.data.events.filter(function (ev) { return unanswered(ev).length; }).length;
   return [
     h("h1", {}, S.data.me.name + "さん"),
+    shopNotices(),
     h("h2", {}, "お知らせ（行事）"),
     coming.length ? coming.slice(0, 3).map(noticeCard) : h("p", {}, "今、決まっている行事はありません。"),
-    shopNotices(),
     h("h2", {}, "メニュー"),
     h("button", { type: "button", class: "btn left card", onclick: function () { go("events"); } },
       h("b", {}, "行事・出欠"), left ? tag("未回答が" + left + "件", "todo") : tag("未回答はありません", "done")),
