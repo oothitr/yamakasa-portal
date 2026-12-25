@@ -3,7 +3,7 @@
 
 var S = { data: null, at: 0, month: "" }; // data=サーバーの boot の返事
 var SCREENS = {};
-var ANSWERS = ["参加する", "遅れる", "直会だけ", "不参加"];
+var ANSWERS = ["参加する", "直会だけ", "不参加"];
 
 /* ---- 部品 ---- */
 

@@ -89,7 +89,7 @@ SCREENS.adEvent = function (p) {
         line("行事の人数", c.event, true), line("　大人", c.eventAdult), line("　学生", c.eventStudent), line("　子ども", c.eventChild),
         ev.naorai && line("直会の人数", c.naorai, true),
         ANSWERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).concat("未回答").map(function (a) { return line(a, c[a]); }))),
-      h("p", { class: "sub" }, "行事の人数＝参加する＋遅れる" + (ev.naorai ? "。直会の人数は「直会だけ」も足します。" : "")),
+      ev.naorai && h("p", { class: "sub" }, "直会の人数は、「参加する」と「直会だけ」を足した数です。"),
       h("h2", {}, "名前（押すと代わりに入力できます）"),
       h("div", { class: "pair three" }, AD_FILTERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).concat(helpFilters()).map(function (a) {
         return button(HELP_LABELS[a] || a, function () { go("adEvent", { id: ev.id, filter: a }, true); }, a === f ? "on" : "");
