@@ -29,6 +29,7 @@ SCREENS.gmShop = function (p) {
   var r = G.shop, s = r.shop, f = p.filter || "全員", list = r.orders.filter(GM_FILTERS[f]);
   return [
     h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), shopInfo(s),
+    s.open && noticeButton("shop", s.id),
     button("販売を修正する", function () { go("gmForm", { id: s.id }); }),
     (s.status === "受付中" || s.status === "終了") && button("この販売を中止にする", function () { stopShop(s); }, "warn"),
     S.data.canDelete && button("この販売を削除する", function () { deleteShop(s, r.orders); }, "warn"),

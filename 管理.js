@@ -20,14 +20,28 @@ SCREENS.adSends = function () {
   var r = A.sends;
   return [
     h("h1", {}, "LINEのお知らせ"),
-    h("p", { class: "big" }, "今月の残り： " + r.left), h("p", { class: "sub" }, "今月送った分（控えと催促）： " + r.sent + "通"),
+    h("p", { class: "big" }, "今月の残り： " + r.left), h("p", { class: "sub" }, "今月送った分（控え・催促・全員へのお知らせ）： " + r.sent + "通"),
     h("h2", {}, "自動の催促"),
     h("p", {}, "締め切りの1週間前と、3日前から当日まで毎日、お昼の12時台に送ります。出欠を答えていない人と、支払いがまだの人だけに、本人のLINEへ届きます。"),
     h("p", {}, "今日これから送る人： " + (r.today.length ? r.today.length + "人（" + r.today.join("、") + "）" : "いません")),
     h("h2", {}, "今月、届かなかったお知らせ"),
-    r.missed.length ? r.missed.map(function (x) { return h("p", {}, x.at + "　" + x.name + "さん　" + x.kind + "： " + x.result); }) : h("p", {}, "ありません。"),
+    r.missed.length ? r.missed.map(function (x) { return h("p", {}, x.at + "　" + x.name + (/^\d+人$/.test(x.name) ? "　" : "さん　") + x.kind + "： " + x.result); }) : h("p", {}, "ありません。"),
   ];
 };
+
+/** 行事・販売を、登録済みの人みんなのLINEへ知らせる。人数と残りを見せてから送る */
+function noticeButton(kind, id) {
+  return S.data.canNotice && button("LINEでみんなに知らせる", function () {
+    act("adminNoticeCheck", { kind: kind, id: id }, function (r) {
+      cover(h("p", { class: "big" }, r.people + "人のLINEに送りますか？"),
+        h("p", {}, r.people + "通使います。" + (r.left === "" ? "" : "今月の残りは" + r.left + "通で、送った後は" + (r.left - r.people) + "通になります。")),
+        r.last && h("p", { class: "ng" }, dateText(r.last.slice(0, 10)) + " " + r.last.slice(11) + " に一度送っています。"),
+        h("p", { class: "letter" }, r.text),
+        button("送る", function () { act("adminNoticeSend", { ticket: r.ticket }, function (x) { cover(h("p", { class: "big" }, x.people + "人に送りました。"), button("わかりました", function () { cover(); }, "main")); }); }, "main"),
+        button("やめる", function () { cover(); }));
+    });
+  }, "main");
+}
 
 /* ---- 行事と集計 ---- */
 
@@ -64,6 +78,7 @@ SCREENS.adEvent = function (p) {
   var rows = A.event.rows.filter(pass);
   return [
     h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev),
+    ev.status === "受付中" && noticeButton("event", ev.id),
     button("行事を修正する", function () { go("adEventForm", { id: ev.id }); }),
     (ev.status === "受付中" || ev.status === "終了") && button("この行事を中止にする", function () { stopEvent(ev); }, "warn"),
     S.data.canDelete && button("この行事を削除する", function () { deleteEvent(ev); }, "warn"),
