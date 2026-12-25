@@ -204,9 +204,9 @@ SCREENS.home = function () {
     h("button", { type: "button", class: "btn left card", onclick: function () { go("events"); } },
       h("b", {}, "行事・出欠"), left ? tag("未回答が" + left + "件", "todo") : tag("未回答はありません", "done")),
     shopHomeCards(),
+    h("h2", {}, "カレンダー"), calendar(),
     S.data.me.admin && [h("h2", {}, "管理"), h("button", { type: "button", class: "btn left card", onclick: function () { go("admin"); } },
       h("b", {}, "管理者はこちら"), h("span", {}, S.data.shops ? "行事・物品・入金・名簿" : "行事・集計・名簿"))],
-    h("h2", {}, "カレンダー"), calendar(),
   ];
 };
 
