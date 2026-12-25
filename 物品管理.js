@@ -31,6 +31,7 @@ SCREENS.gmShop = function (p) {
     h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), shopInfo(s),
     button("販売を修正する", function () { go("gmForm", { id: s.id }); }),
     (s.status === "受付中" || s.status === "終了") && button("この販売を中止にする", function () { stopShop(s); }, "warn"),
+    S.data.canDelete && button("この販売を削除する", function () { deleteShop(s, r.orders); }, "warn"),
     h("h2", {}, "品物ごとの数"),
     r.counts.length ? h("table", {}, h("tbody", {},
       r.counts.map(function (c) { return h("tr", {}, h("th", {}, lineName(c)), h("td", {}, c.qty + "個"), h("td", {}, yen(c.sum))); }),
@@ -51,6 +52,12 @@ SCREENS.gmShop = function (p) {
     }),
   ];
 };
+function deleteShop(s, orders) {
+  var paid = orders.filter(function (o) { return o.paid; }).length;
+  confirmBox("「" + s.name + "」を削除しますか？ みんなの画面からも管理の画面からも消えます。" + (orders.length ? "もう" + orders.length + "人が申し込んでいます" + (paid ? "（入金済み" + paid + "人）" : "") + "。" : "") + "取りやめを知らせたい時は、「中止」にしてください。", "削除する", function () {
+    act("adminDeleteShop", { shopId: s.id }, function (r) { G.shops = r.shops; refreshMine(); history.back(); });
+  });
+}
 function stopShop(s) {
   confirmBox("「" + s.name + "」を中止にしますか？ 申し込んだ人の画面に「中止」と出ます。", "中止にする", function () {
     var items = s.items.map(function (i) { return { id: i.id, name: i.name, price: i.price, kinds: i.kinds.join("、"), max: i.max || "" }; });

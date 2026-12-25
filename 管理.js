@@ -66,6 +66,7 @@ SCREENS.adEvent = function (p) {
     h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev),
     button("行事を修正する", function () { go("adEventForm", { id: ev.id }); }),
     (ev.status === "受付中" || ev.status === "終了") && button("この行事を中止にする", function () { stopEvent(ev); }, "warn"),
+    S.data.canDelete && button("この行事を削除する", function () { deleteEvent(ev); }, "warn"),
     ev.attend && [
       h("h2", {}, "人数"),
       h("table", {}, h("tbody", {},
@@ -131,6 +132,12 @@ function choice(label, options, value) {
   return wrap;
 }
 
+function deleteEvent(ev) {
+  var n = ev.attend ? ANSWERS.reduce(function (t, a) { return t + ev.counts[a]; }, 0) : 0;
+  confirmBox("「" + ev.name + "」を削除しますか？ みんなの画面からも管理の画面からも消えます。" + (n ? "もう" + n + "人分の回答が入っています。" : "") + "取りやめを知らせたい時は、「中止」にしてください。", "削除する", function () {
+    act("adminDeleteEvent", { eventId: ev.id }, function (r) { A.data = r; refreshMine(); history.back(); });
+  });
+}
 function stopEvent(ev) {
   confirmBox("「" + ev.name + "」を中止にしますか？ みんなの画面に「中止」と出ます。", "中止にする", function () {
     var v = { status: "中止" };
