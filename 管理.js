@@ -325,7 +325,7 @@ SCREENS.adMember = function (p) {
     A.data.members.filter(function (x) { return (x.active && !x.boss && x.id !== m.id && x.kubun !== "子ども") || (m.boss && x.id === m.boss); })
       .map(function (x) { return h("option", { value: x.id }, x.name); }));
   boss.value = m.boss;
-  var admin = choice("管理の画面を使えますか？", ["使えない", "使える"], m.admin ? "使える" : "使えない");
+  var admin = choice("この人に管理者権限を付与しますか？", ["付与しない", "付与する"], m.admin ? "付与する" : "付与しない");
   var active = choice("状態", ["有効", "休止中"], m.active ? "有効" : "休止中");
   function done(r) { A.data = r; refreshMine(); history.back(); }
   return [
@@ -335,7 +335,7 @@ SCREENS.adMember = function (p) {
     h("p", { class: "sub" }, "「保護者」は、名簿に載っていない親が子どもの分を答えるときに使います。人数には数えません。"),
     help && field("入力の手助け", help), admin, active,
     button("保存する", function () {
-      act("adminSaveMember", { member: { id: p.id || "", name: name.value, yomi: yomi.value, kubun: kubun.value, group: group ? group.value : undefined, help: help ? help.value : undefined, boss: boss.value, admin: admin.value === "使える", active: active.value === "有効" } }, done);
+      act("adminSaveMember", { member: { id: p.id || "", name: name.value, yomi: yomi.value, kubun: kubun.value, group: group ? group.value : undefined, help: help ? help.value : undefined, boss: boss.value, admin: admin.value === "付与する", active: active.value === "有効" } }, done);
     }, "main"),
     m.linked && button("LINEの登録を解除する", function () {
       confirmBox(m.name + "さんのLINEの登録を解除しますか？ 本人は、もう一度名前を選び直せます。", "解除する", function () { act("adminUnlink", { memberId: m.id }, done); });
