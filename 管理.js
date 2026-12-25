@@ -1,0 +1,193 @@
+/** 管理の画面。使えるかどうかはサーバーが毎回確かめる */
+"use strict";
+
+var A = { data: null, event: null }; // data=adminBoot の返事 / event=今見ている行事の集計
+
+function adminLoad(then) { act("adminBoot", {}, function (r) { A.data = r; then(); }); }
+/** 管理で変えた行事をメンバーの画面にも反映する */
+function refreshMine() { Net.send("boot").then(setBoot, function () {}); }
+
+SCREENS.admin = function () {
+  return [
+    h("h1", {}, "管理"),
+    button("行事と集計", function () { adminLoad(function () { go("adEvents"); }); }, "left card", "行事を足す・直す、出欠の人数を見る"),
+    button("名簿", function () { adminLoad(function () { go("adMembers"); }); }, "left card", "家族・LINEの登録・管理の人"),
+  ];
+};
+
+/* ---- 行事と集計 ---- */
+
+function adEventCard(ev) {
+  return h("button", { type: "button", class: "btn left card", onclick: function () { openEvent(ev.id); } },
+    h("span", {}, dateText(ev.date) + " " + timeText(ev)), h("b", {}, ev.name),
+    ev.attend && h("span", {}, "行事 " + ev.counts.event + "人 ／ 未回答 " + ev.counts["未回答"] + "人"),
+    tag(ev.status, ev.status === "受付中" ? "done" : "off"));
+}
+function setAdEvent(r) {
+  A.event = r;
+  A.data.events = A.data.events.map(function (e) { return e.id === r.event.id ? r.event : e; });
+}
+function openEvent(id, replace) {
+  act("adminEvent", { eventId: id }, function (r) { setAdEvent(r); go("adEvent", { id: id }, replace); });
+}
+SCREENS.adEvents = function () {
+  var today = S.data.today, old = A.data.events.filter(function (e) { return e.date && e.date < today; });
+  return [
+    h("h1", {}, "行事と集計"), button("＋ 行事を足す", function () { go("adEventForm", {}); }, "main"),
+    A.data.events.filter(function (e) { return old.indexOf(e) < 0; }).map(adEventCard),
+    old.length > 0 && [h("h2", {}, "終わった行事"), old.reverse().map(adEventCard)],
+  ];
+};
+var AD_FILTERS = ["全員", "未回答"].concat(ANSWERS, "コメントあり");
+SCREENS.adEvent = function (p) {
+  var ev = A.event.event, c = ev.counts, f = p.filter || "全員";
+  function line(k, v, sum) { return h("tr", { class: sum && "sum" }, h("th", {}, k), h("td", {}, v + "人")); }
+  function pass(r) { return f === "全員" || (f === "コメントあり" ? r.comment : (r.answer || "未回答") === f); }
+  var rows = A.event.rows.filter(pass);
+  return [
+    h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev),
+    button("行事を直す", function () { go("adEventForm", { id: ev.id }); }),
+    ev.attend && [
+      h("h2", {}, "人数"),
+      h("table", {}, h("tbody", {},
+        line("行事の人数", c.event, true), line("　大人", c.eventAdult), line("　学生", c.eventStudent), line("　子ども", c.eventChild),
+        ev.naorai && line("直会の人数", c.naorai, true),
+        ANSWERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).concat("未回答").map(function (a) { return line(a, c[a]); }))),
+      h("p", { class: "sub" }, "行事の人数＝参加する＋遅れる" + (ev.naorai ? "。直会の人数は「直会だけ」も足します。" : "")),
+      h("h2", {}, "名前（押すと代わりに入力できます）"),
+      h("div", { class: "pair three" }, AD_FILTERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).map(function (a) {
+        return button(a, function () { go("adEvent", { id: ev.id, filter: a }, true); }, a === f ? "on" : "");
+      })),
+      h("p", {}, f + "： " + rows.length + "人"),
+      rows.map(function (r) {
+        return h("button", { type: "button", class: "btn left", onclick: function () { go("adPerson", { id: r.id }); } },
+          r.name + "（" + r.kubun + "）", h("small", {}, r.kubun === "保護者" ? "コメントのみ" : r.answer || "未回答"), r.comment && h("small", {}, "「" + r.comment + "」"));
+      }),
+    ],
+  ];
+};
+SCREENS.adPerson = function (p) {
+  var ev = A.event.event, r = A.event.rows.filter(function (x) { return x.id === p.id; })[0];
+  function send(action, more) {
+    act(action, Object.assign({ eventId: ev.id, memberId: p.id }, more), function (res) { setAdEvent(res); refreshMine(); history.back(); });
+  }
+  if (!r) return [h("h1", {}, "この人は見つかりません")];
+  return [
+    h("h1", {}, r.name + "さん"), h("p", {}, ev.name + " ／ 今は「" + (r.answer || "未回答") + "」"),
+    r.kubun !== "保護者" && [
+      ANSWERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).map(function (a) {
+        return button(a, function () { send("adminAnswer", { answer: a }); }, r.answer === a ? "on" : "");
+      }),
+      r.answer && button("未回答に戻す", function () { send("adminAnswer", { answer: "" }); }, "warn"),
+    ],
+    r.comment && [h("h2", {}, "コメント"), h("div", { class: "voice" }, r.comment),
+      button("コメントを消す", function () { confirmBox(r.name + "さんのコメントを消しますか？", "消す", function () { send("adminDeleteComment"); }); }, "warn")],
+  ];
+};
+
+/* ---- 入力の部品 ---- */
+
+function field(label, el) { return h("label", { class: "field" }, h("span", {}, label), el); }
+/** 押して選ぶボタン。値は wrap.value で読む */
+function choice(label, options, value) {
+  var wrap = h("div", { class: "field", role: "group", "aria-label": label }, h("span", {}, label)), row = h("div", { class: "pair three" });
+  var list = options.map(function (o) {
+    return button(o, function () { wrap.value = o; mark(); }, "");
+  });
+  function mark() { list.forEach(function (b, i) { b.classList.toggle("on", options[i] === wrap.value); b.setAttribute("aria-pressed", options[i] === wrap.value); }); }
+  row.append.apply(row, list); wrap.append(row); wrap.value = value; mark();
+  return wrap;
+}
+
+SCREENS.adEventForm = function (p) {
+  var ev = A.data.events.filter(function (e) { return e.id === p.id; })[0] ||
+    { name: "", date: "", start: "", end: "", place: "", note: "", attend: true, naorai: false, deadline: "", status: "下書き" };
+  var name = h("input", { id: "f-name", value: ev.name, maxlength: 40 }), date = h("input", { id: "f-date", type: "date", value: ev.date });
+  var start = h("input", { id: "f-start", type: "time", value: ev.start }), end = h("input", { id: "f-end", type: "time", value: ev.end });
+  var place = h("input", { id: "f-place", value: ev.place, maxlength: 100 }), note = h("textarea", { id: "f-note", value: ev.note, maxlength: 1000 });
+  var deadline = h("input", { id: "f-deadline", type: "date", value: ev.deadline });
+  var attend = choice("出欠を取りますか？", ["取る", "お知らせだけ"], ev.attend ? "取る" : "お知らせだけ");
+  var naorai = choice("直会はありますか？", ["ある", "ない"], ev.naorai ? "ある" : "ない");
+  var status = choice("状態", ["下書き", "受付中", "終了", "中止"], ev.status);
+  function save() {
+    act("adminSaveEvent", { event: {
+      id: p.id || "", name: name.value, date: date.value, start: start.value, end: end.value, place: place.value, note: note.value,
+      attend: attend.value === "取る", naorai: naorai.value === "ある", deadline: deadline.value, status: status.value,
+    } }, function (r) {
+      A.data = r; refreshMine();
+      if (p.id) act("adminEvent", { eventId: p.id }, function (x) { setAdEvent(x); history.back(); }); else openEvent(r.eventId, true);
+    });
+  }
+  return [
+    h("h1", {}, p.id ? "行事を直す" : "行事を足す"),
+    field("行事の名前", name), field("日にち", date), h("div", { class: "pair" }, field("始まり", start), field("終わり", end)),
+    field("場所", place), field("持ち物などの説明", note), attend, naorai, field("回答の締め切り（この日の終わりまで）", deadline), status,
+    h("p", { class: "sub" }, "「受付中」にするとみんなに見えます。「下書き」は管理の人だけに見えます。"),
+    button("保存する", function () {
+      if (status.value === "中止" && ev.status !== "中止") confirmBox("「" + ev.name + "」を中止にしますか？ みんなの画面に「中止」と出ます。", "中止にする", save); else save();
+    }, "main"),
+  ];
+};
+
+/* ---- 名簿 ---- */
+
+var AD_MEMBER_FILTERS = {
+  "全員": function () { return true; },
+  "LINE未登録": function (m) { return m.active && !m.linked && !m.boss && m.kubun !== "子ども"; },
+  "友だちでない": function (m) { return m.active && m.linked && m.friend !== "○"; },
+  "確認が要る": function (m) { return !!m.note; },
+};
+function lineState(m) {
+  if (!m.active) return "休み";
+  if (m.boss) return "まとめて答える人： " + memberName(m.boss);
+  if (!m.linked && m.kubun === "子ども") return "管理の人が代わりに入力";
+  return m.linked ? "LINE登録済み" + (m.friend === "○" ? "" : "・友だち追加がまだ") : "LINE未登録";
+}
+function memberName(id) { return (A.data.members.filter(function (m) { return m.id === id; })[0] || {}).name || "（不明）"; }
+SCREENS.adMembers = function (p) {
+  var f = p.filter || "全員", list = A.data.members.filter(AD_MEMBER_FILTERS[f]);
+  var box = h("div"), find = h("input", { id: "find", type: "search", value: p.word || "" });
+  function fill() {
+    var w = find.value.normalize("NFKC").replace(/\s/g, "");
+    var hit = list.filter(function (m) { return (m.name + m.yomi).replace(/\s/g, "").indexOf(w) >= 0; });
+    box.replaceChildren.apply(box, [h("p", {}, f + "： " + hit.length + "人")].concat(hit.map(function (m) {
+      return h("button", { type: "button", class: "btn left", onclick: function () { go("adMember", { id: m.id }); } },
+        m.name + "（" + m.kubun + "）" + (m.admin ? "・管理" : ""), h("small", {}, lineState(m)));
+    })));
+  }
+  find.addEventListener("input", function () { history.replaceState({ n: "adMembers", p: { filter: f, word: find.value }, d: history.state.d }, ""); fill(); });
+  fill();
+  return [
+    h("h1", {}, "名簿"), button("＋ 人を足す", function () { go("adMember", {}); }, "main"),
+    h("div", { class: "pair" }, Object.keys(AD_MEMBER_FILTERS).map(function (k) {
+      return button(k, function () { go("adMembers", { filter: k, word: find.value }, true); }, k === f ? "on" : "");
+    })),
+    field("名前で探す", find), box,
+  ];
+};
+SCREENS.adMember = function (p) {
+  var m = A.data.members.filter(function (x) { return x.id === p.id; })[0] ||
+    { name: "", yomi: "", kubun: "大人", boss: "", admin: false, active: true, linked: false };
+  var name = h("input", { id: "m-name", value: m.name, maxlength: 40 }), yomi = h("input", { id: "m-yomi", value: m.yomi, maxlength: 60 });
+  var kubun = choice("区分", ["大人", "学生", "子ども", "保護者"], m.kubun);
+  var boss = h("select", { id: "m-boss" }, h("option", { value: "" }, "なし（自分のLINEで答える）"),
+    A.data.members.filter(function (x) { return (x.active && !x.boss && x.id !== m.id && x.kubun !== "子ども") || (m.boss && x.id === m.boss); })
+      .map(function (x) { return h("option", { value: x.id }, x.name); }));
+  boss.value = m.boss;
+  var admin = choice("管理の画面を使えますか？", ["使えない", "使える"], m.admin ? "使える" : "使えない");
+  var active = choice("状態", ["有効", "休み"], m.active ? "有効" : "休み");
+  function done(r) { A.data = r; refreshMine(); history.back(); }
+  return [
+    h("h1", {}, p.id ? m.name : "人を足す"), p.id && h("p", {}, lineState(m)),
+    m.note && h("div", { class: "ng" }, "確認すること： " + m.note),
+    field("名前", name), field("よみ（名前を選ぶ画面の並びに使います）", yomi), kubun, field("まとめて答える人（子どもの分を答える親など）", boss),
+    h("p", { class: "sub" }, "「保護者」は、名簿に載っていない親が子どもの分を答えるときに使います。人数には数えません。"),
+    admin, active,
+    button("保存する", function () {
+      act("adminSaveMember", { member: { id: p.id || "", name: name.value, yomi: yomi.value, kubun: kubun.value, boss: boss.value, admin: admin.value === "使える", active: active.value === "有効" } }, done);
+    }, "main"),
+    m.linked && button("LINEの登録を解除する", function () {
+      confirmBox(m.name + "さんのLINEの登録を解除しますか？ 本人は、もう一度名前を選び直せます。", "解除する", function () { act("adminUnlink", { memberId: m.id }, done); });
+    }, "warn", "名前をまちがえて選んだときに使います"),
+  ];
+};
