@@ -89,6 +89,8 @@ button.day.today { outline-color: #fff; outline-offset: -5px; }
 .field { display: block; margin: 0 0 18px; }
 .field > span { display: block; font-weight: 700; margin-bottom: 6px; }
 .field input, .field select, .field textarea { width: 100%; min-height: 64px; padding: 12px; border: 2px solid var(--line); border-radius: 10px; background: #fff; appearance: none; -webkit-appearance: none; }
+.field .pair { margin-bottom: 0; }
+.field select:disabled { opacity: .45; }
 .field select { background: #fff linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 22px center / 12px 8px no-repeat; }
 .field textarea { min-height: 140px; }
 /* 物品: 数は大きな − ＋、合計はいつも画面の下 */

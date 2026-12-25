@@ -107,6 +107,19 @@ SCREENS.adPerson = function (p) {
 /* ---- 入力の部品 ---- */
 
 function field(label, el) { return h("label", { class: "field" }, h("span", {}, label), el); }
+/** 時刻を「時」と15分きざみの「分」で選ぶ。値は read() で "18:15"、決めない時は空。iPhoneの時刻の欄はきざみの指定が効かないため */
+function timeBox(id, label, value) {
+  var hours = [["", "決めない"]], mins = ["00", "15", "30", "45"], now = (value || "").split(":");
+  for (var i = 5; i < 29; i++) hours.push([("0" + i % 24).slice(-2), i % 24 + "時"]); // 朝5時から並べる
+  if (now[1] && mins.indexOf(now[1]) < 0) mins = mins.concat(now[1]).sort(); // 前に入れた半端な分は残す
+  var hour = selectBox(id + "-h", hours, now[0], show), min = selectBox(id + "-m", mins.map(function (m) { return [m, Number(m) + "分"]; }), now[1] || "00");
+  hour.setAttribute("aria-label", label + "の時"); min.setAttribute("aria-label", label + "の分");
+  function show() { min.disabled = !hour.value; }
+  show();
+  var el = h("div", { class: "field", role: "group", "aria-label": label }, h("span", {}, label), h("div", { class: "pair" }, hour, min));
+  el.read = function () { return hour.value ? hour.value + ":" + min.value : ""; };
+  return el;
+}
 /** 押して選ぶボタン。値は wrap.value で読む */
 function choice(label, options, value) {
   var wrap = h("div", { class: "field", role: "group", "aria-label": label }, h("span", {}, label)), row = h("div", { class: "pair three" });
@@ -132,7 +145,7 @@ SCREENS.adEventForm = function (p) {
   var ev = A.data.events.filter(function (e) { return e.id === p.id; })[0] ||
     { name: "", date: "", start: "", end: "", place: "", note: "", attend: true, naorai: false, deadline: "", status: "下書き" };
   var name = h("input", { id: "f-name", value: ev.name, maxlength: 40 }), date = h("input", { id: "f-date", type: "date", value: ev.date });
-  var start = h("input", { id: "f-start", type: "time", value: ev.start }), end = h("input", { id: "f-end", type: "time", value: ev.end });
+  var start = timeBox("f-start", "始まり", ev.start), end = timeBox("f-end", "終わり", ev.end);
   var place = h("input", { id: "f-place", value: ev.place, maxlength: 100 }), note = h("textarea", { id: "f-note", value: ev.note, maxlength: 1000 });
   var deadline = h("input", { id: "f-deadline", type: "date", value: ev.deadline });
   var attend = choice("出欠を取りますか？", ["取る", "お知らせだけ"], ev.attend ? "取る" : "お知らせだけ");
@@ -140,7 +153,7 @@ SCREENS.adEventForm = function (p) {
   var status = choice("状態", ["下書き", "受付中", "終了", "中止"], ev.status);
   function save() {
     act("adminSaveEvent", { event: {
-      id: p.id || "", name: name.value, date: date.value, start: start.value, end: end.value, place: place.value, note: note.value,
+      id: p.id || "", name: name.value, date: date.value, start: start.read(), end: end.read(), place: place.value, note: note.value,
       attend: attend.value === "取る", naorai: naorai.value === "ある", deadline: deadline.value, status: status.value,
     } }, function (r) {
       A.data = r; refreshMine();
@@ -149,7 +162,7 @@ SCREENS.adEventForm = function (p) {
   }
   return [
     h("h1", {}, p.id ? "行事を修正する" : "行事を足す"),
-    field("行事の名前", name), field("日にち", date), h("div", { class: "pair" }, field("始まり", start), field("終わり", end)),
+    field("行事の名前", name), field("日にち", date), start, end,
     field("場所", place), field("持ち物などの説明", note), attend, naorai, field("回答の締め切り（この日の終わりまで）", deadline), status,
     h("p", { class: "sub" }, "「受付中」にするとみんなに見えます。「下書き」は管理の人だけに見えます。"),
     button("保存する", function () {
