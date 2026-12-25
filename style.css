@@ -1,22 +1,30 @@
 /* 文字は20px以上・ボタンは64px以上。色だけで区別しない(必ず文字を添える) */
 :root {
-  --ink: #1b1b1b; --sub: #454545; --line: #8a8a8a; --paper: #fff;
-  --ai: #14396b; --ai-usui: #e7eef8; --aka: #a81c12; --aka-usui: #fdecea; --midori: #14602f; --midori-usui: #e6f3ea;
+  --ink: #1b1b1b; --sub: #454545; --line: #8a8a8a; --paper: #fff; --bg: #f4f2ed; --yoru: #04101f; --kin: #f8e8c8;
+  --ai: #0f2d57; --ai-usui: #e7eef8; --aka: #a81c12; --aka-usui: #fdecea; --midori: #14602f; --midori-usui: #e6f3ea;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
 html { font-size: 20px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--paper); color: var(--ink); line-height: 1.55;
+  margin: 0; background: var(--bg); color: var(--ink); line-height: 1.55;
   font-family: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", sans-serif;
   overflow-wrap: anywhere;
 }
 main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
 h1 { font-size: 1.5rem; line-height: 1.35; margin: 0 0 16px; }
+h1::after { content: ""; display: block; width: 64px; height: 5px; margin-top: 8px; background: var(--aka); border-radius: 3px; }
 h1:focus { outline: none; }
-h2 { font-size: 1.2rem; margin: 32px 0 12px; }
+h2 { font-size: 1.2rem; margin: 32px 0 12px; padding-left: 12px; border-left: 6px solid var(--aka); }
 p { margin: 0 0 12px; }
-.town { color: var(--ai); font-weight: 700; margin-bottom: 4px; }
+/* 上の帯: 濃紺に朱の円。ポータル名だけ筆字(本文は読みやすい字のまま) */
+#banner { background: var(--yoru); border-bottom: 5px solid var(--aka); overflow: hidden; }
+#banner > div { position: relative; max-width: 640px; margin: 0 auto; padding: 14px 16px 16px; }
+#banner svg { position: absolute; left: -14px; top: 50%; width: 148px; height: 148px; transform: translateY(-50%); opacity: .88; }
+#banner p { position: relative; margin: 0; padding-left: 26px; color: var(--kin); font-family: "Yuji Boku", "Hiragino Mincho ProN", "Yu Mincho", serif; line-height: 1.15;
+  text-shadow: 0 0 3px var(--yoru), 0 0 3px var(--yoru), 0 0 5px var(--yoru), 0 0 8px var(--yoru); }
+#banner small { display: block; font-size: 1.3rem; letter-spacing: .12em; }
+#banner span { font-size: clamp(2rem, 11.5vw, 2.9rem); white-space: nowrap; }
 .sub { color: var(--sub); }
 .wait { text-align: center; padding: 64px 0; }
 
@@ -26,6 +34,7 @@ button, .field input, .field select, .field textarea { font: inherit; color: inh
   background: var(--paper); border: 2px solid var(--ai); border-radius: 12px; font-weight: 700; font-size: 1.15rem; line-height: 1.35;
   cursor: pointer; touch-action: manipulation; color: var(--ai);
 }
+.card { box-shadow: 0 2px 0 rgba(15, 45, 87, .18); }
 .btn small { display: block; font-size: 1rem; font-weight: 400; color: var(--sub); }
 .btn:active { background: var(--ai-usui); }
 .btn:focus-visible, .day:focus-visible, .field :focus-visible { outline: 4px solid #e08a00; outline-offset: 2px; }

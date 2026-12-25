@@ -139,7 +139,6 @@ SCREENS.join = function () {
   var used = {};
   S.data.names.forEach(function (n) { used[kanaRow(n.yomi)] = true; });
   return [
-    h("p", { class: "town" }, "上東町 山笠ポータル"),
     h("h1", {}, "あなたの名字は、どの行ですか？"),
     h("p", { class: "sub" }, "最初の1回だけ、お名前を選んでいただきます。"),
     h("div", { class: "pair" }, KANA.map(function (r, i) {
@@ -180,7 +179,6 @@ function unanswered(ev) {
 SCREENS.home = function () {
   var left = S.data.events.filter(function (ev) { return unanswered(ev).length; }).length;
   return [
-    h("p", { class: "town" }, "上東町 山笠ポータル"),
     h("h1", {}, S.data.me.name + "さん"),
     h("button", { type: "button", class: "btn left card", onclick: function () { go("events"); } },
       h("b", {}, "行事・出欠"), left ? tag("未回答が" + left + "件", "todo") : tag("未回答はありません", "done")),
