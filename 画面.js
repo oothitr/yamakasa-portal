@@ -123,7 +123,7 @@ async function refreshIfOld() {
   if (document.hidden || !S.data || !S.data.registered || Date.now() - S.at < 600000) return;
   try {
     setBoot(await Net.send("boot"));
-    if (["home", "events", "day", "goods", "orders"].indexOf(history.state.n) >= 0) redraw();
+    if (["home", "events", "day", "goods", "orders", "pastEvents", "pastGoods"].indexOf(history.state.n) >= 0) redraw();
   } catch (e) { /* 次に押した時に分かる */ }
 }
 
@@ -183,8 +183,14 @@ function daysLeft(d) {
   var n = Math.round((Date.parse(d) - Date.parse(S.data.today)) / 864e5);
   return n === 0 ? "今日" : n === 1 ? "明日" : "あと" + n + "日";
 }
-/** これからの行事。日にちの決まっていないものは後ろに出す */
-function comingEvents() { return S.data.events.filter(function (ev) { return !ev.date || ev.date >= S.data.today; }); }
+/** これからの行事。日にちの決まっていないものは後ろに出す。管理の人が「終了」にした行事は「終了した行事」へ */
+function comingEvents() { return S.data.events.filter(function (ev) { return ev.status !== "終了" && (!ev.date || ev.date >= S.data.today); }); }
+function endedEvents() { return S.data.events.filter(function (ev) { return ev.status === "終了"; }).reverse(); }
+/** 終了した行事・販売の入口と、見るだけの印 */
+function endedCard(title, to, n) {
+  return h("button", { type: "button", class: "btn left card", onclick: function () { go(to); } }, h("b", {}, title), tag(n ? n + "件" : "まだありません", "off"));
+}
+function endedNote(what) { return h("div", { class: "ended" }, h("b", {}, "この" + what + "は終了しました。"), "見るだけで、変更はできません。"); }
 function noticeCard(ev) {
   return h("button", { type: "button", class: "btn left card notice", onclick: function () { go("event", { id: ev.id }); } },
     h("span", { class: "when" }, dateText(ev.date), ev.date && h("em", {}, daysLeft(ev.date))),
@@ -204,6 +210,8 @@ SCREENS.home = function () {
     shopHomeCards(),
     h("button", { type: "button", class: "btn left card", onclick: function () { go("events"); } },
       h("b", {}, "行事・出欠"), left ? tag("未回答が" + left + "件", "todo") : tag("未回答はありません", "done")),
+    endedCard("終了した行事", "pastEvents", endedEvents().length),
+    S.data.shops && endedCard("終了した物品の購入", "pastGoods", endedShops().length),
     h("h2", {}, "カレンダー"), calendar(),
     S.data.me.admin && [h("h2", {}, "管理"), h("button", { type: "button", class: "btn left card", onclick: function () { go("admin"); } },
       h("b", {}, "管理者はこちら"), h("span", {}, S.data.shops ? "行事・物品・入金・名簿" : "行事・集計・名簿"))],
@@ -258,6 +266,11 @@ SCREENS.events = function () {
     next.length ? next.map(eventCard) : h("p", {}, "今、決まっている行事はありません。"),
   ];
 };
+SCREENS.pastEvents = function () {
+  var list = endedEvents();
+  return [h("h1", {}, "終了した行事"), h("p", { class: "sub" }, "見るだけの画面です。変更はできません。"),
+    list.length ? list.map(eventCard) : h("p", {}, "終了した行事は、まだありません。")];
+};
 SCREENS.day = function (p) {
   return [h("h1", {}, dateText(p.date)), S.data.events.filter(function (ev) { return ev.date === p.date; }).map(eventCard)];
 };
@@ -280,6 +293,7 @@ SCREENS.event = function (p) {
   else if (p.said) out.push(h("div", { class: "ok", role: "status" }, "受け付けました。", h("br"), p.said));
   out.push(h("h1", {}, ev.name));
   if (ev.status === "中止") out.push(h("div", { class: "ng stop" }, h("b", {}, "この行事は中止になりました。")));
+  if (ev.status === "終了") out.push(endedNote("行事"));
   out.push(infoList(ev), ev.limited && h("p", { class: "sub" }, "選ばれた人だけへのご案内です。"));
   if (ev.open && ask) {
     out.push(h("p", { class: "ask" }, (p.said ? "次は " : "") + ask.name + "さんは？" + (ask.self ? "" : "（ご家族の分）")));
@@ -294,7 +308,7 @@ SCREENS.event = function (p) {
       if (!ev.open) return h("p", {}, x.name + "さん： ", h("b", {}, a));
       return button(x.name + "さん： " + a, function () { go("event", { id: ev.id, ask: x.id }); }, "left", "変えるときは、ここを押す");
     }));
-    if (!ev.open && ev.status !== "中止") out.push(h("p", { class: "sub" }, "回答の受付は終わりました。変更は管理の人へ連絡してください。"));
+    if (!ev.open && ev.status !== "中止" && ev.status !== "終了") out.push(h("p", { class: "sub" }, "回答の受付は終わりました。変更は管理の人へ連絡してください。"));
   }
   if (ev.open && !ask) out.push(button(ev.myComment ? "コメントを直す" : "コメントを書く", function () { go("comment", { id: ev.id }); }, "", "書かなくてもOKです"));
   if (ev.comments.length) {

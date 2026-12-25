@@ -60,7 +60,7 @@ function openEvent(id, replace) {
   act("adminEvent", { eventId: id }, function (r) { setAdEvent(r); go("adEvent", { id: id }, replace); });
 }
 SCREENS.adEvents = function () {
-  var today = S.data.today, old = A.data.events.filter(function (e) { return e.date && e.date < today; });
+  var today = S.data.today, old = A.data.events.filter(function (e) { return e.status === "終了" || (e.date && e.date < today); });
   return [
     h("h1", {}, "行事と集計"), button("＋ 行事を足す", function () { go("adEventForm", {}); }, "main"),
     A.data.events.filter(function (e) { return old.indexOf(e) < 0; }).map(adEventCard),
@@ -238,10 +238,10 @@ function deleteEvent(ev) {
 var EVENT_STATUS_ASK = {
   "下書き": ["を下書きに戻しますか？ みんなの画面から消えます。", "下書きに戻す"],
   "受付中": ["を受付中にしますか？ 案内する人の画面に出ます。LINEのお知らせは送りません。", "受付中にする"],
-  "終了": ["を終了にしますか？ みんなは回答できなくなります。", "終了にする"],
+  "終了": ["を終了にしますか？ みんなは回答できなくなり、「終了した行事」で見返すだけになります。", "終了にする"],
   "中止": ["を中止にしますか？ みんなの画面に「中止」と出ます。", "中止にする"],
 };
-var EVENT_STATUS_HELP = "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。「終了」にすると、みんなは回答できなくなります。";
+var EVENT_STATUS_HELP = "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。「終了」にすると、みんなは回答できなくなり、「終了した行事」で見返すだけになります。";
 function setEventStatus(ev, status) {
   confirmBox("「" + ev.name + "」" + EVENT_STATUS_ASK[status][0], EVENT_STATUS_ASK[status][1], function () {
     var v = { status: status };

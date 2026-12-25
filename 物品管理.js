@@ -11,14 +11,17 @@ function openGmShop(id, replace) { act("adminShop", { shopId: id }, function (r)
 function openGoods() { act("adminShops", {}, function (r) { G.shops = r.shops; G.members = r.members || []; go("gmShops"); }); }
 
 SCREENS.gmShops = function () {
+  function card(s) {
+    return h("button", { type: "button", class: "btn left card", onclick: function () { openGmShop(s.id); } },
+      h("b", {}, s.name), h("span", {}, "申し込み " + (s.close ? dateText(s.close) + "まで" : "締め切りは未定")),
+      h("span", {}, s.sum.orders + "人 ／ " + yen(s.sum.total) + (s.sum.unpaid ? " ／ 未入金 " + s.sum.unpaid + "人" : "")),
+      tag(s.status, s.status === "受付中" ? "done" : "off"));
+  }
+  var over = G.shops.filter(function (s) { return s.status === "終了"; });
   return [
     h("h1", {}, "物品と入金"), button("＋ 販売を足す", function () { go("gmForm", {}); }, "main"),
-    G.shops.map(function (s) {
-      return h("button", { type: "button", class: "btn left card", onclick: function () { openGmShop(s.id); } },
-        h("b", {}, s.name), h("span", {}, "申し込み " + (s.close ? dateText(s.close) + "まで" : "締め切りは未定")),
-        h("span", {}, s.sum.orders + "人 ／ " + yen(s.sum.total) + (s.sum.unpaid ? " ／ 未入金 " + s.sum.unpaid + "人" : "")),
-        tag(s.status, s.status === "受付中" ? "done" : "off"));
-    }),
+    G.shops.filter(function (s) { return over.indexOf(s) < 0; }).map(card),
+    over.length > 0 && [h("h2", {}, "終了した販売"), over.reverse().map(card)],
   ];
 };
 var GM_FILTERS = {
@@ -70,10 +73,10 @@ function deleteShop(s, orders) {
 var SHOP_STATUS_ASK = {
   "下書き": ["を下書きに戻しますか？ みんなの画面から消えます。", "下書きに戻す"],
   "受付中": ["を受付中にしますか？ 案内する人の画面に出ます。LINEのお知らせは送りません。", "受付中にする"],
-  "終了": ["を終了にしますか？ みんなは申し込みも変更もできなくなります。", "終了にする"],
+  "終了": ["を終了にしますか？ みんなは申し込みも変更もできなくなります。「終了した物品の購入」で見返せます。", "終了にする"],
   "中止": ["を中止にしますか？ 申し込んだ人の画面に「中止」と出ます。", "中止にする"],
 };
-var SHOP_STATUS_HELP = "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。「終了」にすると、みんなは申し込みも変更もできなくなります。";
+var SHOP_STATUS_HELP = "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。「終了」にすると、みんなは申し込みも変更もできなくなり、「終了した物品の購入」で見返すだけになります。";
 function setShopStatus(s, status) {
   var n = status === "下書き" ? s.sum.orders : 0;
   confirmBox("「" + s.name + "」" + SHOP_STATUS_ASK[status][0] + (n ? "もう" + n + "人が申し込んでいます。その人の画面からも消え、支払いの催促も止まります。" : ""), SHOP_STATUS_ASK[status][1], function () {
