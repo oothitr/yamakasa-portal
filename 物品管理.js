@@ -1,14 +1,14 @@
 /** 物品と入金の管理の画面。使えるかどうかはサーバーが毎回確かめる */
 "use strict";
 
-var G = { shops: null, shop: null }; // shops=販売の一覧 / shop=今見ている販売(adminShop の返事)
+var G = { shops: null, shop: null, members: [] }; // shops=販売の一覧 / shop=今見ている販売(adminShop の返事)
 
 function setGm(r) {
   G.shop = r;
   if (G.shops) G.shops = G.shops.map(function (s) { return s.id === r.shop.id ? r.shop : s; });
 }
 function openGmShop(id, replace) { act("adminShop", { shopId: id }, function (r) { setGm(r); go("gmShop", { id: id }, replace); }); }
-function openGoods() { act("adminShops", {}, function (r) { G.shops = r.shops; go("gmShops"); }); }
+function openGoods() { act("adminShops", {}, function (r) { G.shops = r.shops; G.members = r.members || []; go("gmShops"); }); }
 
 SCREENS.gmShops = function () {
   return [
@@ -28,8 +28,8 @@ var GM_FILTERS = {
 SCREENS.gmShop = function (p) {
   var r = G.shop, s = r.shop, f = p.filter || "全員", list = r.orders.filter(GM_FILTERS[f]);
   return [
-    h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), shopInfo(s),
-    s.open && noticeButton("shop", s.id),
+    h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), shopInfo(s), targetLine(s.target, G.members),
+    s.open && noticeButton("shop", s.id, s.target),
     button("販売を修正する", function () { go("gmForm", { id: s.id }); }),
     (s.status === "受付中" || s.status === "終了") && button("この販売を中止にする", function () { stopShop(s); }, "warn"),
     S.data.canDelete && button("この販売を削除する", function () { deleteShop(s, r.orders); }, "warn"),
@@ -131,6 +131,7 @@ SCREENS.gmForm = function (p) {
   var name = h("input", { id: "g-name", value: s.name, maxlength: 40 }), close = h("input", { id: "g-close", type: "date", value: s.close });
   var pay = h("input", { id: "g-pay", type: "date", value: s.pay }), how = h("textarea", { id: "g-how", value: s.how, maxlength: 300, placeholder: "例：詰所で会計の人へ現金で" });
   var status = choice("状態", ["下書き", "受付中", "終了", "中止"], s.status), box = h("div"), blocks = [];
+  var target = S.data.canTarget && targetBox(s.target, G.members);
   function add(it) {
     var b = { id: it.id || "", name: h("input", { value: it.name || "", maxlength: 30, placeholder: "例：法被" }), price: h("input", { value: it.id ? it.price : "", inputmode: "numeric", placeholder: "例：3500" }),
       kinds: h("input", { value: (it.kinds || []).join("、"), placeholder: "例：S、M、L" }), max: h("input", { value: it.max || "", inputmode: "numeric" }) };
@@ -141,7 +142,7 @@ SCREENS.gmForm = function (p) {
   s.items.forEach(add); if (!blocks.length) add({});
   function save() {
     act("adminSaveShop", { shop: {
-      id: p.id || "", name: name.value, close: close.value, pay: pay.value, how: how.value, status: status.value,
+      id: p.id || "", name: name.value, close: close.value, pay: pay.value, how: how.value, status: status.value, target: target ? target.read() : undefined,
       items: blocks.filter(function (b) { return b.id || b.name.value.trim() || b.price.value.trim(); }).map(function (b) { return { id: b.id, name: b.name.value, price: b.price.value, kinds: b.kinds.value, max: b.max.value }; }),
     } }, function (r) {
       G.shops = r.shops; refreshMine();
@@ -152,7 +153,7 @@ SCREENS.gmForm = function (p) {
     h("h1", {}, p.id ? "販売を修正する" : "販売を足す"), field("販売の名前", name), field("申し込みの締め切り（この日の終わりまで）", close),
     field("支払いの締め切り", pay), field("支払い方法", how),
     h("h2", {}, "品物"), h("p", { class: "sub" }, "サイズで値段が違うときは、別の品物に分けてください。"), box, button("＋ 品物を足す", function () { add({}); }),
-    status, h("p", { class: "sub" }, "「受付中」にするとみんなに見えます。「下書き」は管理の人だけに見えます。値段を変えても、もう申し込んだ人の金額は変わりません。"),
+    target, status, h("p", { class: "sub" }, "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。値段を変えても、もう申し込んだ人の金額は変わりません。"),
     button("保存する", function () {
       if (status.value === "中止" && s.status !== "中止") confirmBox("「" + s.name + "」を中止にしますか？ 申し込んだ人の画面に「中止」と出ます。", "中止にする", save); else save();
     }, "main"),

@@ -29,12 +29,13 @@ SCREENS.adSends = function () {
   ];
 };
 
-/** 行事・販売を、登録済みの人みんなのLINEへ知らせる。人数と残りを見せてから送る */
-function noticeButton(kind, id) {
-  return S.data.canNotice && button("LINEでみんなに知らせる", function () {
+/** 行事・販売を、案内する人(選んでいなければ全員)のLINEへ知らせる。人数と残りを見せてから送る */
+function noticeButton(kind, id, target) {
+  return S.data.canNotice && button(target && target.length ? "LINEで選んだ人に知らせる" : "LINEでみんなに知らせる", function () {
     act("adminNoticeCheck", { kind: kind, id: id }, function (r) {
       cover(h("p", { class: "big" }, r.people + "人のLINEに送りますか？"),
         h("p", {}, r.people + "通使います。" + (r.left === "" ? "" : "今月の残りは" + r.left + "通で、送った後は" + (r.left - r.people) + "通になります。")),
+        r.missing && r.missing.length > 0 && h("p", { class: "ng" }, "LINEが届かない人： " + r.missing.join("、") + "。声をかけてください。"),
         r.last && h("p", { class: "ng" }, dateText(r.last.slice(0, 10)) + " " + r.last.slice(11) + " に一度送っています。"),
         h("p", { class: "letter" }, r.text),
         button("送る", function () { act("adminNoticeSend", { ticket: r.ticket }, function (x) { cover(h("p", { class: "big" }, x.people + "人に送りました。"), button("わかりました", function () { cover(); }, "main")); }); }, "main"),
@@ -77,8 +78,8 @@ SCREENS.adEvent = function (p) {
   function pass(r) { return HELP_LABELS[f] ? helpOf(r.id) === f : f === "全員" || (f === "コメントあり" ? r.comment : (r.answer || "未回答") === f); }
   var rows = A.event.rows.filter(pass);
   return [
-    h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev),
-    ev.status === "受付中" && noticeButton("event", ev.id),
+    h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev), targetLine(ev.target, A.data.members),
+    ev.status === "受付中" && noticeButton("event", ev.id, ev.target),
     button("行事を修正する", function () { go("adEventForm", { id: ev.id }); }),
     (ev.status === "受付中" || ev.status === "終了") && button("この行事を中止にする", function () { stopEvent(ev); }, "warn"),
     S.data.canDelete && button("この行事を削除する", function () { deleteEvent(ev); }, "warn"),
@@ -137,14 +138,60 @@ function timeBox(id, label, value) {
   return el;
 }
 /** 押して選ぶボタン。値は wrap.value で読む */
-function choice(label, options, value) {
+function choice(label, options, value, onchange) {
   var wrap = h("div", { class: "field", role: "group", "aria-label": label }, h("span", {}, label)), row = h("div", { class: "pair three" });
   var list = options.map(function (o) {
-    return button(o, function () { wrap.value = o; mark(); }, "");
+    return button(o, function () { wrap.value = o; mark(); if (onchange) onchange(); }, "");
   });
   function mark() { list.forEach(function (b, i) { b.classList.toggle("on", options[i] === wrap.value); b.setAttribute("aria-pressed", options[i] === wrap.value); }); }
   row.append.apply(row, list); wrap.append(row); wrap.value = value; mark();
   return wrap;
+}
+
+/* ---- 案内する人(行事と販売で使う) ---- */
+
+/** 案内の対象になる人。保護者は、子どもを選べば届くので出さない */
+function targetHits(members, target) {
+  return members.filter(function (m) { return m.active && m.kubun !== "保護者" && (target.indexOf(m.id) >= 0 || target.indexOf(m.group) >= 0); });
+}
+function targetLine(target, members) {
+  if (!target || !target.length) return null;
+  var names = target.map(function (x) {
+    var g = AD_GROUPS.filter(function (y) { return y[0] === x; })[0], m = members.filter(function (y) { return y.id === x; })[0];
+    return g ? g[1] : m ? m.name + "さん" : "（名簿に無い人）";
+  });
+  return h("p", {}, h("b", {}, "案内する人： "), names.join("、") + "（" + targetHits(members, target).length + "人）");
+}
+/** 全員か、役職と名前で選んだ人か。値は read() で、全員なら null */
+function targetBox(target, members) {
+  var picked = (target || []).slice(), more = h("div"), sum = h("p", { "aria-live": "polite" }), names = h("div");
+  var mode = choice("案内する人", ["全員", "選んだ人だけ"], picked.length ? "選んだ人だけ" : "全員", show);
+  var find = h("input", { id: "t-find", type: "search", placeholder: "名前かよみの一部" });
+  function toggle(x) { return function () { var i = picked.indexOf(x); if (i < 0) picked.push(x); else picked.splice(i, 1); fill(); }; }
+  function pick(x, label, sub) {
+    var on = picked.indexOf(x) >= 0, b = button((on ? "✓ " : "") + label, toggle(x), on ? "on" : "", sub);
+    b.setAttribute("aria-pressed", on);
+    return b;
+  }
+  var groups = h("div", { class: "pair" });
+  function fill() {
+    var w = find.value.normalize("NFKC").replace(/\s/g, "");
+    groups.replaceChildren.apply(groups, AD_GROUPS.map(function (g) {
+      return pick(g[0], g[1], members.filter(function (m) { return m.active && m.group === g[0]; }).length + "人");
+    }));
+    var list = members.filter(function (m) {
+      return picked.indexOf(m.id) >= 0 || (w && m.active && m.kubun !== "保護者" && (m.name + m.yomi).normalize("NFKC").replace(/\s/g, "").indexOf(w) >= 0);
+    });
+    names.replaceChildren.apply(names, list.map(function (m) { return pick(m.id, m.name, groupLabel(m)); }));
+    sum.textContent = "案内する人は、合わせて" + targetHits(members, picked).length + "人です。";
+  }
+  function show() { more.hidden = mode.value === "全員"; }
+  find.addEventListener("input", fill); fill(); show();
+  more.append(h("p", { class: "sub" }, "選んだ人だけに見えて、選んだ人だけにLINEが届きます。子どもを選ぶと、まとめて答える人に届きます。"),
+    h("p", {}, h("b", {}, "役職で選ぶ")), groups, field("名前で選ぶ（入れると下に出ます）", find), names, sum);
+  var el = h("div", {}, mode, more);
+  el.read = function () { return mode.value === "全員" ? null : picked; };
+  return el;
 }
 
 function deleteEvent(ev) {
@@ -173,10 +220,11 @@ SCREENS.adEventForm = function (p) {
   var attend = choice("出欠を取りますか？", ["取る", "お知らせだけ"], ev.attend ? "取る" : "お知らせだけ");
   var naorai = choice("直会はありますか？", ["ある", "ない"], ev.naorai ? "ある" : "ない");
   var status = choice("状態", ["下書き", "受付中", "終了", "中止"], ev.status);
+  var target = S.data.canTarget && targetBox(ev.target, A.data.members);
   function save() {
     act("adminSaveEvent", { event: {
       id: p.id || "", name: name.value, date: date.value, start: start.read(), end: end.read(), place: place.value, note: note.value,
-      attend: attend.value === "取る", naorai: naorai.value === "ある", deadline: deadline.value, status: status.value,
+      attend: attend.value === "取る", naorai: naorai.value === "ある", deadline: deadline.value, status: status.value, target: target ? target.read() : undefined,
     } }, function (r) {
       A.data = r; refreshMine();
       if (p.id) act("adminEvent", { eventId: p.id }, function (x) { setAdEvent(x); history.back(); }); else openEvent(r.eventId, true);
@@ -185,8 +233,8 @@ SCREENS.adEventForm = function (p) {
   return [
     h("h1", {}, p.id ? "行事を修正する" : "行事を足す"),
     field("行事の名前", name), field("日にち", date), start, end,
-    field("場所", place), field("持ち物などの説明", note), attend, naorai, field("回答の締め切り（この日の終わりまで）", deadline), status,
-    h("p", { class: "sub" }, "「受付中」にするとみんなに見えます。「下書き」は管理の人だけに見えます。"),
+    field("場所", place), field("持ち物などの説明", note), attend, naorai, field("回答の締め切り（この日の終わりまで）", deadline), target, status,
+    h("p", { class: "sub" }, "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。"),
     button("保存する", function () {
       if (status.value === "中止" && ev.status !== "中止") confirmBox("「" + ev.name + "」を中止にしますか？ みんなの画面に「中止」と出ます。", "中止にする", save); else save();
     }, "main"),

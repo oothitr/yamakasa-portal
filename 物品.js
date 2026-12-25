@@ -116,6 +116,7 @@ SCREENS.shop = function (p) {
   var head = [
     said && h("div", { class: "ok", role: "status" }, h("strong", {}, said)), h("h1", {}, s.name),
     s.status === "中止" && h("div", { class: "ng stop" }, h("b", {}, "この販売は中止になりました。")),
+    s.limited && h("p", { class: "sub" }, "選ばれた人だけへのご案内です。"),
   ];
   if (s.open && (p.edit || !s.order) && !(s.order && s.order.paid)) {
     if (CART.shop !== s.id) fillCart(s.id, s.order, s.items);

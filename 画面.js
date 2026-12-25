@@ -174,8 +174,10 @@ SCREENS.joinYes = function (p) {
 
 /* ---- トップ ---- */
 
+/** この行事で聞かれている人(自分と家族のうち) */
+function askedPeople(ev) { return S.data.people.filter(function (p) { return !ev.people || ev.people.indexOf(p.id) >= 0; }); }
 function unanswered(ev) {
-  return ev.open ? S.data.people.filter(function (p) { return !ev.answers[p.id]; }) : [];
+  return ev.open ? askedPeople(ev).filter(function (p) { return !ev.answers[p.id]; }) : [];
 }
 function daysLeft(d) {
   var n = Math.round((Date.parse(d) - Date.parse(S.data.today)) / 864e5);
@@ -212,7 +214,7 @@ SCREENS.home = function () {
 function eventTag(ev) {
   if (ev.status === "中止") return tag("中止", "off");
   if (!ev.attend) return tag("お知らせ", "off");
-  var left = unanswered(ev), people = S.data.people;
+  var left = unanswered(ev), people = askedPeople(ev);
   if (left.length) return tag(people.length > 1 ? "未回答 " + left.length + "人" : "未回答", "todo");
   var mine = people.map(function (p) { return ev.answers[p.id]; }).filter(Boolean);
   if (!mine.length) return tag("受付は終わりました", "off");
@@ -270,14 +272,14 @@ function infoList(ev) {
 SCREENS.event = function (p) {
   var ev = eventById(p.id);
   if (!ev) return [h("h1", {}, "この行事は見られなくなりました")];
-  var people = S.data.people, left = unanswered(ev);
+  var people = askedPeople(ev), left = unanswered(ev);
   var ask = people.filter(function (x) { return x.id === p.ask; })[0] || (!p.done && left[0]);
   var out = [];
   if (p.done) out.push(h("div", { class: "ok", role: "status" }, h("strong", {}, "受け付けました"), p.said));
   else if (p.said) out.push(h("div", { class: "ok", role: "status" }, "受け付けました。", h("br"), p.said));
   out.push(h("h1", {}, ev.name));
   if (ev.status === "中止") out.push(h("div", { class: "ng stop" }, h("b", {}, "この行事は中止になりました。")));
-  out.push(infoList(ev));
+  out.push(infoList(ev), ev.limited && h("p", { class: "sub" }, "選ばれた人だけへのご案内です。"));
   if (ev.open && ask) {
     out.push(h("p", { class: "ask" }, (p.said ? "次は " : "") + ask.name + "さんは？" + (ask.self ? "" : "（ご家族の分）")));
     out.push(ANSWERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).map(function (a) {
