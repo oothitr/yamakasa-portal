@@ -79,9 +79,10 @@ SCREENS.adEvent = function (p) {
   var rows = A.event.rows.filter(pass);
   return [
     h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev), targetLine(ev.target, A.data.members),
+    eventStatusBox(ev),
     ev.status === "受付中" && noticeButton("event", ev.id, ev.target),
     button("行事を修正する", function () { go("adEventForm", { id: ev.id }); }),
-    (ev.status === "受付中" || ev.status === "終了") && button("この行事を中止にする", function () { stopEvent(ev); }, "warn"),
+    (ev.status === "受付中" || ev.status === "終了") && button("この行事を中止にする", function () { setEventStatus(ev, "中止"); }, "warn"),
     S.data.canDelete && button("この行事を削除する", function () { deleteEvent(ev); }, "warn"),
     ev.attend && [
       h("h2", {}, "人数"),
@@ -204,15 +205,30 @@ function deleteEvent(ev) {
     act("adminDeleteEvent", { eventId: ev.id }, function (r) { A.data = r; refreshMine(); history.back(); });
   });
 }
-function stopEvent(ev) {
-  confirmBox("「" + ev.name + "」を中止にしますか？ みんなの画面に「中止」と出ます。", "中止にする", function () {
-    var v = { status: "中止" };
+/** 行事を開いた画面の「状態」。押すと確かめてから変える */
+var EVENT_STATUS_ASK = {
+  "下書き": ["を下書きに戻しますか？ みんなの画面から消えます。", "下書きに戻す"],
+  "受付中": ["を受付中にしますか？ 案内する人の画面に出ます。LINEのお知らせは送りません。", "受付中にする"],
+  "終了": ["を終了にしますか？ みんなは回答できなくなります。", "終了にする"],
+  "中止": ["を中止にしますか？ みんなの画面に「中止」と出ます。", "中止にする"],
+};
+var EVENT_STATUS_HELP = "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。「終了」にすると、みんなは回答できなくなります。";
+function setEventStatus(ev, status) {
+  confirmBox("「" + ev.name + "」" + EVENT_STATUS_ASK[status][0], EVENT_STATUS_ASK[status][1], function () {
+    var v = { status: status };
     ["id", "name", "date", "start", "end", "place", "note", "attend", "naorai", "deadline"].forEach(function (k) { v[k] = ev[k]; });
     act("adminSaveEvent", { event: v }, function (r) {
       A.data = r; refreshMine();
       act("adminEvent", { eventId: ev.id }, function (x) { setAdEvent(x); redraw(); });
     });
   });
+}
+function eventStatusBox(ev) {
+  return [h("h2", {}, "状態"),
+    h("div", { class: "pair three" }, Object.keys(EVENT_STATUS_ASK).map(function (a) {
+      var b = button(a, function () { if (a !== ev.status) setEventStatus(ev, a); }, a === ev.status ? "on" : "");
+      b.setAttribute("aria-pressed", a === ev.status); return b;
+    })), h("p", { class: "sub" }, EVENT_STATUS_HELP)];
 }
 SCREENS.adEventForm = function (p) {
   var ev = A.data.events.filter(function (e) { return e.id === p.id; })[0] ||
@@ -238,7 +254,7 @@ SCREENS.adEventForm = function (p) {
     h("h1", {}, p.id ? "行事を修正する" : "行事を足す"),
     field("行事の名前", name), field("日にち", date), start, end,
     field("場所", place), field("持ち物などの説明", note), attend, naorai, field("回答の締め切り（この日の終わりまで）", deadline), target, status,
-    h("p", { class: "sub" }, "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。"),
+    h("p", { class: "sub" }, EVENT_STATUS_HELP),
     button("保存する", function () {
       if (status.value === "中止" && ev.status !== "中止") confirmBox("「" + ev.name + "」を中止にしますか？ みんなの画面に「中止」と出ます。", "中止にする", save); else save();
     }, "main"),
