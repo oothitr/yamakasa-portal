@@ -27,7 +27,7 @@ function shopHomeCards() {
 /** トップのお知らせ。申し込める販売と、支払いの残っている申し込みを、締め切りの近い順に3件まで */
 function shopNotices() {
   function until(s) { return (s.order && !s.order.paid ? s.pay : s.close) || "9999"; }
-  var list = shops().filter(function (s) { return s.open || (s.order && !s.order.paid && s.status !== "中止"); })
+  var list = shops().filter(function (s) { return (s.open && !s.skip) || (s.order && !s.order.paid && s.status !== "中止"); })
     .sort(function (a, b) { return until(a) < until(b) ? -1 : until(a) > until(b) ? 1 : 0; }).slice(0, 3);
   return list.length > 0 && [h("h2", {}, "お知らせ（物品の購入）"), list.map(function (s) {
     var debt = s.order && !s.order.paid, d = debt ? s.pay : s.close, late = d && d < S.data.today;
@@ -40,7 +40,7 @@ function shopNotices() {
 }
 
 function shopCard(s) {
-  var mark = s.order ? tag("申し込み済み " + yen(s.order.total), "done") : tag("まだ申し込んでいません", "off");
+  var mark = s.order ? tag("申し込み済み " + yen(s.order.total), "done") : s.skip ? tag("今回は購入しない", "off") : tag("まだ申し込んでいません", "off");
   return h("button", { type: "button", class: "btn left card", onclick: function () { go("shop", { id: s.id }); } },
     h("b", {}, s.name), s.close && h("span", {}, "申し込みは " + dateText(s.close) + "まで"), mark);
 }
@@ -134,10 +134,15 @@ SCREENS.shop = function (p) {
     s.limited && h("p", { class: "sub" }, "選ばれた人だけへのご案内です。"),
     photoView(s.photo, s.name),
   ];
+  if (s.open && s.skip && !p.edit) {
+    return [head, h("div", { class: "ok" }, h("strong", {}, "今回は購入しない"), "と答えています。"), shopInfo(s),
+      button("やっぱり申し込む", function () { go("shop", { id: s.id, edit: true }); }, "main"), shopVoices(s)];
+  }
   if (s.open && (p.edit || !s.order) && !(s.order && s.order.paid)) {
     if (CART.shop !== s.id) fillCart(s.id, s.order, s.items);
     var bar = totalBar(s.items, "確認へ進む", function () { go("shopCheck", { id: s.id, back: p.edit ? 2 : 1 }); });
     return [head, shopInfo(s), S.data.people.length > 1 && h("p", {}, h("b", {}, "ご家族の分も、いっしょに選んでください。")),
+      s.skip === false && button("今回は購入しない", function () { sendSkip(s); }, "", "買わない人は、ここを押すだけです"),
       picker(s.items, bar.show), bar.el, !p.edit && shopVoices(s)];
   }
   if (!s.order) return [head, h("p", {}, "申し込みの受付は終わりました。"), shopVoices(s)];
@@ -154,6 +159,9 @@ SCREENS.shop = function (p) {
     shopVoices(s),
   ];
 };
+function sendSkip(s) {
+  act("orderSkip", { shopId: s.id, skip: true }, function (r) { setShop(r.shop); CART = { shop: "", qty: {} }; flash = "受け付けました"; redraw(); });
+}
 function sendOrder(s, lines, back, said) {
   act("order", { shopId: s.id, total: totalOf(lines), items: lines.map(function (l) { return { item: l.item, kind: l.kind, qty: l.qty }; }) }, function (r) {
     setShop(r.shop); CART = { shop: "", qty: {} }; flash = said;

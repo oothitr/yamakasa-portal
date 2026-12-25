@@ -25,8 +25,14 @@ var GM_FILTERS = {
   "全員": function () { return true; }, "未入金": function (o) { return !o.paid; }, "入金済み": function (o) { return o.paid; },
   "コメントあり": function (o) { return !!o.comment; },
 };
+/** 申し込んでいない人のうち、購入しないと答えた人と、まだ答えていない人 */
+var GM_REST = {
+  "購入しない": function (b) { return b.skip; }, "まだ答えていない": function (b) { return !b.skip; },
+};
 SCREENS.gmShop = function (p) {
-  var r = G.shop, s = r.shop, f = p.filter || "全員", list = r.orders.filter(GM_FILTERS[f]);
+  var r = G.shop, s = r.shop, f = p.filter || "全員", rest = GM_REST[f], waiting = r.buyers.filter(function (b) { return !gmOrder(b.id); });
+  var list = rest ? waiting.filter(rest) : r.orders.filter(GM_FILTERS[f]);
+  var tabs = Object.keys(GM_FILTERS).concat(waiting.some(function (b) { return b.skip !== undefined; }) || rest ? Object.keys(GM_REST) : []);
   return [
     h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), photoView(s.photo, s.name), shopInfo(s), targetLine(s.target, G.members),
     s.open && noticeButton("shop", s.id, s.target),
@@ -42,11 +48,11 @@ SCREENS.gmShop = function (p) {
       h("h2", {}, "注文状況集計表"), h("p", { class: "sub" }, "1人ずつの数・金額・入金の確認欄が入った表です。"),
       h("div", { class: "pair" }, button("Excelで保存", function () { saveTable(s.id, "xlsx"); }), button("PDFで保存", function () { saveTable(s.id, "pdf"); })),
     ],
-    h("h2", {}, "申し込んだ人（押すと入金の印と変更）"),
+    h("h2", {}, "申し込みの状況（名前を押すと入金の印と変更）"),
     s.status !== "下書き" && s.status !== "中止" && button("＋ 代わりに申し込む", function () { go("gmBuyers", { id: s.id }); }, "", "LINEを使わない人・締め切りの後の分"),
-    h("div", { class: "pair" }, Object.keys(GM_FILTERS).map(function (k) { return button(k, function () { go("gmShop", { id: s.id, filter: k }, true); }, k === f ? "on" : ""); })),
+    h("div", { class: "pair" }, tabs.map(function (k) { return button(k, function () { go("gmShop", { id: s.id, filter: k }, true); }, k === f ? "on" : ""); })),
     h("p", {}, f + "： " + list.length + "人"),
-    list.map(function (o) {
+    rest ? list.map(function (b) { return s.status === "下書き" || s.status === "中止" ? h("p", {}, b.name) : button(b.name, function () { fillCart("gm", null, []); go("gmPick", { id: b.id, back: 1 }); }, "left"); }) : list.map(function (o) {
       return h("button", { type: "button", class: "btn left", onclick: function () { go("gmOrder", { id: o.id }); } },
         o.name + "　" + yen(o.total), h("small", {}, o.paid ? "入金済み" : "未入金"), h("small", {}, o.items.map(function (l) { return lineName(l) + "×" + l.qty; }).join("、")),
         o.comment && h("small", {}, "「" + o.comment + "」"));
@@ -105,7 +111,7 @@ SCREENS.gmBuyers = function (p) {
     var w = find.value.normalize("NFKC").replace(/\s/g, "");
     var hit = list.filter(function (b) { return (b.name + b.yomi).replace(/\s/g, "").indexOf(w) >= 0; });
     box.replaceChildren.apply(box, [h("p", {}, hit.length + "人")].concat(hit.map(function (b) {
-      return button(b.name, function () { fillCart("gm", null, []); go("gmPick", { id: b.id, back: 2 }); }, "left");
+      return button(b.name, function () { fillCart("gm", null, []); go("gmPick", { id: b.id, back: 2 }); }, "left", b.skip && "今回は購入しない");
     })));
   }
   find.addEventListener("input", fill); fill();
@@ -123,7 +129,11 @@ SCREENS.gmPick = function (p) {
       CART = { shop: "", qty: {} }; history.go(-p.back);
     });
   });
-  return [h("h1", {}, who.name + "さんの分"), h("p", {}, s.name), picker(s.items, bar.show), bar.el];
+  return [h("h1", {}, who.name + "さんの分"), h("p", {}, s.name),
+    !gmOrder(who.id) && who.skip !== undefined && button(who.skip ? "「購入しない」を取り消す" : "今回は購入しない", function () {
+      gmSend("adminSkip", { memberId: who.id, skip: !who.skip }, function () { CART = { shop: "", qty: {} }; history.go(-p.back); });
+    }),
+    picker(s.items, bar.show), bar.el];
 };
 
 SCREENS.gmForm = function (p) {
