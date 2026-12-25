@@ -28,7 +28,7 @@ function h(tag, props) {
 function button(label, onclick, cls, small) {
   return h("button", { type: "button", class: "btn " + (cls || ""), onclick: onclick }, label, small && h("small", {}, small));
 }
-function tag(text, kind) { return h("span", { class: "tag " + kind }, text); }
+function tag(text, kind) { return h("span", { class: "tag " + (text === "中止" ? "stop" : kind) }, text); }
 
 function dateText(d, long) {
   if (!d) return "日にちは決まりしだい";
@@ -276,7 +276,7 @@ SCREENS.event = function (p) {
   if (p.done) out.push(h("div", { class: "ok", role: "status" }, h("strong", {}, "受け付けました"), p.said));
   else if (p.said) out.push(h("div", { class: "ok", role: "status" }, "受け付けました。", h("br"), p.said));
   out.push(h("h1", {}, ev.name));
-  if (ev.status === "中止") out.push(h("div", { class: "ng" }, h("b", {}, "この行事は中止になりました。")));
+  if (ev.status === "中止") out.push(h("div", { class: "ng stop" }, h("b", {}, "この行事は中止になりました。")));
   out.push(infoList(ev));
   if (ev.open && ask) {
     out.push(h("p", { class: "ask" }, (p.said ? "次は " : "") + ask.name + "さんは？" + (ask.self ? "" : "（ご家族の分）")));
