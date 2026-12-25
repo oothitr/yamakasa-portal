@@ -28,7 +28,7 @@ var GM_FILTERS = {
 SCREENS.gmShop = function (p) {
   var r = G.shop, s = r.shop, f = p.filter || "全員", list = r.orders.filter(GM_FILTERS[f]);
   return [
-    h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), shopInfo(s), targetLine(s.target, G.members),
+    h("h1", {}, s.name), tag(s.status, s.status === "受付中" ? "done" : "off"), photoView(s.photo, s.name), shopInfo(s), targetLine(s.target, G.members),
     s.open && noticeButton("shop", s.id, s.target),
     button("販売を修正する", function () { go("gmForm", { id: s.id }); }),
     (s.status === "受付中" || s.status === "終了") && button("この販売を中止にする", function () { stopShop(s); }, "warn"),
@@ -131,19 +131,19 @@ SCREENS.gmForm = function (p) {
   var name = h("input", { id: "g-name", value: s.name, maxlength: 40 }), close = h("input", { id: "g-close", type: "date", value: s.close });
   var pay = h("input", { id: "g-pay", type: "date", value: s.pay }), how = h("textarea", { id: "g-how", value: s.how, maxlength: 300, placeholder: "例：詰所で会計の人へ現金で" });
   var status = choice("状態", ["下書き", "受付中", "終了", "中止"], s.status), box = h("div"), blocks = [];
-  var target = S.data.canTarget && targetBox(s.target, G.members);
+  var target = S.data.canTarget && targetBox(s.target, G.members), photo = S.data.canPhoto && photoBox("全体の写真（チラシなど。無くてもよい）", s.photo);
   function add(it) {
     var b = { id: it.id || "", name: h("input", { value: it.name || "", maxlength: 30, placeholder: "例：法被" }), price: h("input", { value: it.id ? it.price : "", inputmode: "numeric", placeholder: "例：3500" }),
-      kinds: h("input", { value: (it.kinds || []).join("、"), placeholder: "例：S、M、L" }), max: h("input", { value: it.max || "", inputmode: "numeric" }) };
+      kinds: h("input", { value: (it.kinds || []).join("、"), placeholder: "例：S、M、L" }), max: h("input", { value: it.max || "", inputmode: "numeric" }), photo: S.data.canPhoto && photoBox("この品物の写真（無くてもよい）", it.photo) };
     b.el = h("section", { class: "item" }, field("品物の名前", b.name), field("値段（1つ・円）", b.price), field("種類（サイズなど。「、」で区切る。無ければ空）", b.kinds),
-      field("1人が申し込める数（決めないなら空）", b.max), button("この品物を消す", function () { blocks.splice(blocks.indexOf(b), 1); b.el.remove(); }, "warn"));
+      field("1人が申し込める数（決めないなら空）", b.max), b.photo, button("この品物を消す", function () { blocks.splice(blocks.indexOf(b), 1); b.el.remove(); }, "warn"));
     blocks.push(b); box.append(b.el);
   }
   s.items.forEach(add); if (!blocks.length) add({});
   function save() {
     act("adminSaveShop", { shop: {
-      id: p.id || "", name: name.value, close: close.value, pay: pay.value, how: how.value, status: status.value, target: target ? target.read() : undefined,
-      items: blocks.filter(function (b) { return b.id || b.name.value.trim() || b.price.value.trim(); }).map(function (b) { return { id: b.id, name: b.name.value, price: b.price.value, kinds: b.kinds.value, max: b.max.value }; }),
+      id: p.id || "", name: name.value, close: close.value, pay: pay.value, how: how.value, status: status.value, target: target ? target.read() : undefined, photo: photo ? photo.read() : undefined,
+      items: blocks.filter(function (b) { return b.id || b.name.value.trim() || b.price.value.trim() || (b.photo && b.photo.read()); }).map(function (b) { return { id: b.id, name: b.name.value, price: b.price.value, kinds: b.kinds.value, max: b.max.value, photo: b.photo ? b.photo.read() : undefined }; }),
     } }, function (r) {
       G.shops = r.shops; refreshMine();
       if (p.id) act("adminShop", { shopId: p.id }, function (x) { setGm(x); history.back(); }); else openGmShop(r.shopId, true);
@@ -151,7 +151,7 @@ SCREENS.gmForm = function (p) {
   }
   return [
     h("h1", {}, p.id ? "販売を修正する" : "販売を足す"), field("販売の名前", name), field("申し込みの締め切り（この日の終わりまで）", close),
-    field("支払いの締め切り", pay), field("支払い方法", how),
+    field("支払いの締め切り", pay), field("支払い方法", how), photo,
     h("h2", {}, "品物"), h("p", { class: "sub" }, "サイズで値段が違うときは、別の品物に分けてください。"), box, button("＋ 品物を足す", function () { add({}); }),
     target, status, h("p", { class: "sub" }, "「受付中」にすると、案内する人に見えます。「下書き」は管理の人だけに見えます。値段を変えても、もう申し込んだ人の金額は変わりません。"),
     button("保存する", function () {

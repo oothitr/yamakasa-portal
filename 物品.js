@@ -98,7 +98,7 @@ function picker(items, onchange) {
       return row;
     });
     marks.forEach(function (m) { m.show(); });
-    return h("section", { class: "item" }, h("h2", {}, it.name + "　" + yen(it.price)), it.max > 0 && h("p", { class: "sub" }, "合わせて" + it.max + "個まで"), rows);
+    return h("section", { class: "item" }, h("h2", {}, it.name + "　" + yen(it.price)), photoView(it.photo, it.name), it.max > 0 && h("p", { class: "sub" }, "合わせて" + it.max + "個まで"), rows);
   });
 }
 /** 合計をいつも下に出す帯 */
@@ -117,6 +117,7 @@ SCREENS.shop = function (p) {
     said && h("div", { class: "ok", role: "status" }, h("strong", {}, said)), h("h1", {}, s.name),
     s.status === "中止" && h("div", { class: "ng stop" }, h("b", {}, "この販売は中止になりました。")),
     s.limited && h("p", { class: "sub" }, "選ばれた人だけへのご案内です。"),
+    photoView(s.photo, s.name),
   ];
   if (s.open && (p.edit || !s.order) && !(s.order && s.order.paid)) {
     if (CART.shop !== s.id) fillCart(s.id, s.order, s.items);
