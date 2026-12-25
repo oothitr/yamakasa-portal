@@ -39,10 +39,14 @@ SCREENS.adEvents = function () {
   ];
 };
 var AD_FILTERS = ["全員", "未回答"].concat(ANSWERS, "コメントあり");
+var HELP_LABELS = { "代わりに入力": "代わりに入力", "手助け": "手助けする人" }; // シートの「入力の手助け」の値と、画面の言い方
+function helpOf(id) { return (A.data.members.filter(function (m) { return m.id === id; })[0] || {}).help || ""; }
+/** 印の付いた人がいるときだけ、絞るボタンを足す */
+function helpFilters() { return Object.keys(HELP_LABELS).filter(function (k) { return A.data.members.some(function (m) { return m.active && m.help === k; }); }); }
 SCREENS.adEvent = function (p) {
   var ev = A.event.event, c = ev.counts, f = p.filter || "全員";
   function line(k, v, sum) { return h("tr", { class: sum && "sum" }, h("th", {}, k), h("td", {}, v + "人")); }
-  function pass(r) { return f === "全員" || (f === "コメントあり" ? r.comment : (r.answer || "未回答") === f); }
+  function pass(r) { return HELP_LABELS[f] ? helpOf(r.id) === f : f === "全員" || (f === "コメントあり" ? r.comment : (r.answer || "未回答") === f); }
   var rows = A.event.rows.filter(pass);
   return [
     h("h1", {}, ev.name), tag(ev.status, ev.status === "受付中" ? "done" : "off"), infoList(ev),
@@ -55,13 +59,13 @@ SCREENS.adEvent = function (p) {
         ANSWERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).concat("未回答").map(function (a) { return line(a, c[a]); }))),
       h("p", { class: "sub" }, "行事の人数＝参加する＋遅れる" + (ev.naorai ? "。直会の人数は「直会だけ」も足します。" : "")),
       h("h2", {}, "名前（押すと代わりに入力できます）"),
-      h("div", { class: "pair three" }, AD_FILTERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).map(function (a) {
-        return button(a, function () { go("adEvent", { id: ev.id, filter: a }, true); }, a === f ? "on" : "");
+      h("div", { class: "pair three" }, AD_FILTERS.filter(function (a) { return a !== "直会だけ" || ev.naorai; }).concat(helpFilters()).map(function (a) {
+        return button(HELP_LABELS[a] || a, function () { go("adEvent", { id: ev.id, filter: a }, true); }, a === f ? "on" : "");
       })),
-      h("p", {}, f + "： " + rows.length + "人"),
+      h("p", {}, (HELP_LABELS[f] || f) + "： " + rows.length + "人"),
       rows.map(function (r) {
         return h("button", { type: "button", class: "btn left", onclick: function () { go("adPerson", { id: r.id }); } },
-          r.name + "（" + r.kubun + "）", h("small", {}, r.kubun === "保護者" ? "コメントのみ" : r.answer || "未回答"), r.comment && h("small", {}, "「" + r.comment + "」"));
+          r.name + "（" + r.kubun + "）", h("small", {}, r.kubun === "保護者" ? "コメントのみ" : r.answer || "未回答"), helpOf(r.id) && h("small", {}, "【" + HELP_LABELS[helpOf(r.id)] + "】"), r.comment && h("small", {}, "「" + r.comment + "」"));
       }),
     ],
   ];
@@ -133,9 +137,11 @@ SCREENS.adEventForm = function (p) {
 
 var AD_MEMBER_FILTERS = {
   "全員": function () { return true; },
-  "LINE未登録": function (m) { return m.active && !m.linked && !m.boss && m.kubun !== "子ども"; },
+  "LINE未登録": function (m) { return m.active && !m.linked && !m.boss && m.kubun !== "子ども" && m.help !== "代わりに入力"; },
   "友だちでない": function (m) { return m.active && m.linked && m.friend !== "○"; },
   "確認が要る": function (m) { return !!m.note; },
+  "代わりに入力": function (m) { return m.active && m.help === "代わりに入力"; },
+  "手助けする人": function (m) { return m.active && m.help === "手助け"; },
 };
 /** 役職の並び順。[シートの「グループ」, 画面の言い方] */
 var AD_GROUPS = [["役手拭", "役手拭"], ["役手経験者", "役手拭経験者"], ["功労者", "功労者"], ["一般・若手", "一般若手"], ["若手（学生）", "学生"], ["子供", "子ども"]];
@@ -155,8 +161,8 @@ function selectBox(id, options, value, onchange) {
 function lineState(m) {
   if (!m.active) return "休み";
   if (m.boss) return "まとめて答える人： " + memberName(m.boss);
-  if (!m.linked && m.kubun === "子ども") return "管理の人が代わりに入力";
-  return m.linked ? "LINE登録済み" + (m.friend === "○" ? "" : "・友だち追加がまだ") : "LINE未登録";
+  if (!m.linked && (m.kubun === "子ども" || m.help === "代わりに入力")) return "管理の人が代わりに入力";
+  return (m.help === "手助け" ? "手助けする人・" : "") + (m.linked ? "LINE登録済み" + (m.friend === "○" ? "" : "・友だち追加がまだ") : "LINE未登録");
 }
 function memberName(id) { return (A.data.members.filter(function (m) { return m.id === id; })[0] || {}).name || "（不明）"; }
 SCREENS.adMembers = function (p) {
@@ -193,7 +199,7 @@ SCREENS.adMembers = function (p) {
   return [
     h("h1", {}, "名簿"), button("＋ 人を足す", function () { go("adMember", {}); }, "main"),
     field("役職で絞る", group), field("並び順", order), field("名前で探す", find),
-    h("div", { class: "pair" }, Object.keys(AD_MEMBER_FILTERS).map(function (k) {
+    h("div", { class: "pair" }, Object.keys(AD_MEMBER_FILTERS).slice(0, A.data.helps ? 6 : 4).map(function (k) {
       return button(k, function () { go("adMembers", state(k), true); }, k === f ? "on" : "");
     })),
     box,
@@ -206,6 +212,7 @@ SCREENS.adMember = function (p) {
   var kubun = choice("区分", ["大人", "学生", "子ども", "保護者"], m.kubun);
   // 役職の分け方を保存できるサーバーのときだけ出す
   var group = A.data.groups && selectBox("m-group", [["", "まだ決めない"]].concat(AD_GROUPS), m.group || "");
+  var help = A.data.helps && selectBox("m-help", [["", "いらない（自分で答える）"], ["代わりに入力", "管理の人が代わりに入力（LINEを使わない）"], ["手助け", "手助けする（LINEは使う）"]], m.help || "");
   var boss = h("select", { id: "m-boss" }, h("option", { value: "" }, "なし（自分のLINEで答える）"),
     A.data.members.filter(function (x) { return (x.active && !x.boss && x.id !== m.id && x.kubun !== "子ども") || (m.boss && x.id === m.boss); })
       .map(function (x) { return h("option", { value: x.id }, x.name); }));
@@ -218,9 +225,9 @@ SCREENS.adMember = function (p) {
     m.note && h("div", { class: "ng" }, "確認すること： " + m.note),
     field("名前", name), field("よみ（名前を選ぶ画面の並びに使います）", yomi), kubun, group && field("役職の分け方（名簿の並びに使います）", group), field("まとめて答える人（子どもの分を答える親など）", boss),
     h("p", { class: "sub" }, "「保護者」は、名簿に載っていない親が子どもの分を答えるときに使います。人数には数えません。"),
-    admin, active,
+    help && field("入力の手助け", help), admin, active,
     button("保存する", function () {
-      act("adminSaveMember", { member: { id: p.id || "", name: name.value, yomi: yomi.value, kubun: kubun.value, group: group ? group.value : undefined, boss: boss.value, admin: admin.value === "使える", active: active.value === "有効" } }, done);
+      act("adminSaveMember", { member: { id: p.id || "", name: name.value, yomi: yomi.value, kubun: kubun.value, group: group ? group.value : undefined, help: help ? help.value : undefined, boss: boss.value, admin: admin.value === "使える", active: active.value === "有効" } }, done);
     }, "main"),
     m.linked && button("LINEの登録を解除する", function () {
       confirmBox(m.name + "さんのLINEの登録を解除しますか？ 本人は、もう一度名前を選び直せます。", "解除する", function () { act("adminUnlink", { memberId: m.id }, done); });
